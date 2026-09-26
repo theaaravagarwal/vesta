@@ -2,6 +2,7 @@
 import unittest
 
 from behavior.boundary import CrossingEngine
+from pilot_fixture import _Tensor
 
 
 LINE = {
@@ -80,17 +81,6 @@ class BoundaryCrossingIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-class _Tensor:
-    def __init__(self, value):
-        self.value = value
-    def cpu(self):
-        return self
-    def tolist(self):
-        return self.value
-    def int(self):
-        return self
-
 
 class _Boxes:
     def __init__(self, box, track_id):

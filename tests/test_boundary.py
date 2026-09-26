@@ -13,6 +13,7 @@ from behavior import Store, create_app
 from behavior.boundary import (BoundaryCollectorService, CameraSecrets, Crossing, CrossingEngine,
                                ReplayDiagnosticTrace, _LatestCaptureReader)
 from behavior.replay_source import ReplayCapture, ReplayRegistry
+from pilot_fixture import _Tensor
 
 
 class FakeAnalyzer:
@@ -91,13 +92,8 @@ class BoundaryTests(unittest.TestCase):
         self.assertGreaterEqual(capped.status()["dropped_records"], 1)
 
     def test_tracker_output_trace_keeps_untracked_person_boxes(self):
-        class Tensor:
-            def __init__(self, value): self.value = value
-            def cpu(self): return self
-            def tolist(self): return self.value
-            def int(self): return self
-        boxes = type("Boxes", (), {"xyxy": Tensor([[1, 2, 11, 22]]), "id": None,
-                                     "cls": Tensor([0]), "conf": Tensor([.9])})()
+        boxes = type("Boxes", (), {"xyxy": _Tensor([[1, 2, 11, 22]]), "id": None,
+                                     "cls": _Tensor([0]), "conf": _Tensor([.9])})()
         result = type("Result", (), {"boxes": boxes})()
         raw = BoundaryCollectorService._tracker_output(result, 100, 100)
         self.assertEqual(raw, [{"bbox_xyxy": [1.0, 2.0, 11.0, 22.0], "track_id": None,
@@ -109,12 +105,6 @@ class BoundaryTests(unittest.TestCase):
             def add_callback(self, event, callback):
                 self.event, self.callback = event, callback
 
-        class Tensor:
-            def __init__(self, value): self.value = value
-            def cpu(self): return self
-            def tolist(self): return self.value
-            def int(self): return self
-
         trace_path = self.temp / "callback-trace.jsonl"
         service = BoundaryCollectorService(self.store, CameraSecrets(self.temp / "secrets"),
                                            diagnostic_trace_path=trace_path)
@@ -124,8 +114,8 @@ class BoundaryTests(unittest.TestCase):
         result = type("Result", (), {
             "orig_shape": (100, 200),
             "boxes": type("Boxes", (), {
-                "xyxy": Tensor([[10, 20, 90, 80]]), "id": None,
-                "cls": Tensor([0]), "conf": Tensor([0.8]),
+                "xyxy": _Tensor([[10, 20, 90, 80]]), "id": None,
+                "cls": _Tensor([0]), "conf": _Tensor([0.8]),
             })(),
         })()
         tracker.callback(type("Predictor", (), {"results": [result]})())

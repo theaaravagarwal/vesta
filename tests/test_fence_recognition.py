@@ -15,10 +15,16 @@ from evaluation.fence_behavior_benchmark import run_benchmark
 GEOM = {"approved": True, "revision_id": "rev-1", "fences": [{"id": "f1", "label": "Fence", "quad": [[.2, .2], [.8, .2], [.8, .5], [.2, .5]], "protected_side": [.5, .8], "direction": "either"}]}
 
 
+FACTS = {"climb_motion": True, "occluded": False, "broken_track": False, "visible_before_after_traversal": False}
+
+
+def obs(timestamp_s, **facts):
+    return {"timestamp_s": timestamp_s, "evidence_facts": {**FACTS, **facts}}
+
+
 def candidate(**overrides):
-    value = {"action": "fence_climb_attempt", "fence_id": "f1", "direction": "entering", "description": "A person visibly climbs on the fence.", "source_observations": [{"timestamp_s": 0, "evidence_facts": {"climb_motion": True, "occluded": False, "broken_track": False, "visible_before_after_traversal": False}}, {"timestamp_s": .5, "evidence_facts": {"climb_motion": True, "occluded": False, "broken_track": False, "visible_before_after_traversal": False}}]}
-    value.update(overrides)
-    return value
+    return {"action": "fence_climb_attempt", "fence_id": "f1", "direction": "entering", "description": "A person visibly climbs on the fence.",
+            "source_observations": [obs(0), obs(.5)], **overrides}
 
 
 class Response:
@@ -75,9 +81,8 @@ class Tests(unittest.TestCase):
                 infer_fence_candidates(Analyzer(), self.frames, 0, 1, GEOM)
         # -0.1 is within one sample interval of the first sample, but not in
         # the requested window and must never be accepted as source evidence.
-        observations = [{"timestamp_s": -.1, "evidence_facts": {"climb_motion": True, "occluded": False, "broken_track": False, "visible_before_after_traversal": False}}, {"timestamp_s": .5, "evidence_facts": {"climb_motion": True, "occluded": False, "broken_track": False, "visible_before_after_traversal": False}}]
         with self.assertRaisesRegex(ValueError, "supplied sample PTS"):
-            _validate_candidates({"candidates": [candidate(source_observations=observations)]}, [0, .5], 0, 1)
+            _validate_candidates({"candidates": [candidate(source_observations=[obs(-.1), obs(.5)])]}, [0, .5], 0, 1)
 
     def test_http_error_body_is_bounded_and_preserved_for_diagnostics(self):
         error = urllib.error.HTTPError("http://vlm.example/v1/chat/completions", 400, "bad request", {}, BytesIO(b'{"error":"unsupported response_format"}'))
@@ -86,7 +91,8 @@ class Tests(unittest.TestCase):
                 infer_fence_candidates(Analyzer(), self.frames, 0, 1, GEOM)
 
     def test_ordinary_unsupported_and_failures_are_recorded(self):
-        ordinary = candidate(action="fence_crossing", source_observations=[{"timestamp_s": 0, "evidence_facts": {"climb_motion": False, "occluded": False, "broken_track": False, "visible_before_after_traversal": True}}, {"timestamp_s": .5, "evidence_facts": {"climb_motion": False, "occluded": False, "broken_track": False, "visible_before_after_traversal": True}}])
+        crossed = dict(climb_motion=False, visible_before_after_traversal=True)
+        ordinary = candidate(action="fence_crossing", source_observations=[obs(0, **crossed), obs(.5, **crossed)])
         with patch("evaluation.fence_behavior_benchmark.infer_fence_candidates", return_value=[ordinary]): result = run_benchmark(self.video, GEOM, analyzer=Analyzer())
         self.assertEqual(result["candidates"][0]["assessment"]["status"], "suppressed")
         with patch("evaluation.fence_behavior_benchmark.infer_fence_candidates", return_value=[candidate(action="walking")]): result = run_benchmark(self.video, GEOM, analyzer=Analyzer())

@@ -13,6 +13,8 @@ class Worker:
         import threading
         self.analyzer = Analyzer(regions); self.model_lock = threading.Lock()
 
+BODY = {"reference_revision_id":"v1", "fences":[{"id":"f","label":"F","quad":[[.1,.1],[.8,.1],[.8,.7],[.1,.7]],"protected_side":[.05,.4],"direction":"either"}]}
+
 class FenceSetupTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.store = Store(Path(self.tmp.name))
@@ -30,22 +32,19 @@ class FenceSetupTests(unittest.TestCase):
         self.assertNotIn("protected_side", fence); self.assertNotIn("direction", fence)
         self.assertEqual(self.store.one("SELECT desired_state FROM boundary_cameras WHERE camera_id='cam_test_camera'")[0], "stopped")
     def test_propose_rejects_invalid_and_stale_reference(self):
-        body = {"reference_revision_id":"v1", "fences":[{"id":"f","label":"F","quad":[[.1,.1],[.8,.1],[.8,.7],[.1,.7]],"protected_side":[.05,.4],"direction":"either"}]}
-        self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/propose', json={**body,"fences":[{**body['fences'][0],"quad":[[0,0],[1,1],[0,1],[1,0]]}]}).status_code, 400)
-        self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/propose', json={**body,"reference_revision_id":"old"}).status_code, 404)
+        self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/propose', json={**BODY,"fences":[{**BODY['fences'][0],"quad":[[0,0],[1,1],[0,1],[1,0]]}]}).status_code, 400)
+        self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/propose', json={**BODY,"reference_revision_id":"old"}).status_code, 404)
         self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/propose', json=[]).status_code, 400)
         self.assertEqual(self.client.post('/api/cameras/cam_test_camera/fences/suggest', json=[]).status_code, 400)
     def test_fence_only_approval_makes_latest_parent_current(self):
-        body = {"reference_revision_id":"v1", "fences":[{"id":"f","label":"F","quad":[[.1,.1],[.8,.1],[.8,.7],[.1,.7]],"protected_side":[.05,.4],"direction":"either"}]}
-        proposal = self.client.post('/api/cameras/cam_test_camera/fences/propose', json=body).json
+        proposal = self.client.post('/api/cameras/cam_test_camera/fences/propose', json=BODY).json
         result = self.client.post('/api/cameras/cam_test_camera/fences/%s/approve' % proposal['id'])
         self.assertEqual(result.status_code, 200)
         cam_test_camera = self.store.one("SELECT active_revision_id,calibration_state,desired_state FROM boundary_cameras WHERE camera_id='cam_test_camera'")
         self.assertEqual(tuple(cam_test_camera), ('v1','calibrated','stopped'))
 
     def test_approval_rejects_changed_source_and_newer_view(self):
-        body = {"reference_revision_id":"v1", "fences":[{"id":"f","label":"F","quad":[[.1,.1],[.8,.1],[.8,.7],[.1,.7]],"protected_side":[.05,.4],"direction":"either"}]}
-        ident = self.client.post('/api/cameras/cam_test_camera/fences/propose',json=body).json['id']
+        ident = self.client.post('/api/cameras/cam_test_camera/fences/propose',json=BODY).json['id']
         url='/api/cameras/cam_test_camera/fences/'+ident+'/approve'
         self.store.run("UPDATE boundary_cameras SET source_kind='replay',replay_asset_id='different'")
         self.assertEqual(self.client.post(url).status_code,409)

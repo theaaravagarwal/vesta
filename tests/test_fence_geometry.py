@@ -2,6 +2,11 @@ import unittest
 from behavior.fence_geometry import validate_fences, validate_scene_revision, assess_candidate_event
 
 
+def candidate(climb=True, **overrides):
+    return {"action": "fence_climb_attempt", "geometry_revision_id": "r1", "fence_id": "f1", "direction": "entering",
+            "source_observations": [{"timestamp_s": 1, "facts": {"climb_motion": climb}}, {"timestamp_s": 2, "facts": {"climb_motion": climb}}], **overrides}
+
+
 class FenceGeometryTests(unittest.TestCase):
     def setUp(self):
         self.fence = {"id":"f1", "label":"north fence", "quad":[[.2,.2],[.8,.2],[.75,.7],[.25,.7]], "protected_side":[.1,.4], "direction":"entering"}
@@ -16,25 +21,18 @@ class FenceGeometryTests(unittest.TestCase):
             with self.assertRaises(ValueError): validate_fences([{**self.fence, "quad":quad}])
 
     def test_ordinary_near_contact_is_suppressed(self):
-        candidate = {"action":"fence_climb_attempt", "geometry_revision_id":"r1", "fence_id":"f1", "direction":"entering",
-                     "source_observations":[{"timestamp_s":1,"facts":{"climb_motion":False}}, {"timestamp_s":2,"facts":{"climb_motion":False}}]}
-        self.assertEqual(assess_candidate_event(candidate, self.scene)["status"], "suppressed")
+        self.assertEqual(assess_candidate_event(candidate(climb=False), self.scene)["status"], "suppressed")
 
     def test_attempt_requires_explicit_climb_motion(self):
-        candidate = {"action":"fence_climb_attempt", "geometry_revision_id":"r1", "fence_id":"f1", "direction":"entering",
-                     "source_observations":[{"timestamp_s":1,"facts":{"climb_motion":True}}, {"timestamp_s":2,"facts":{"climb_motion":True}}]}
-        result = assess_candidate_event(candidate, self.scene)
+        result = assess_candidate_event(candidate(), self.scene)
         self.assertEqual(result["status"], "supported")
         self.assertTrue(result["supported"])
 
     def test_crossing_requires_traversal(self):
-        candidate = {"action":"fence_crossing", "geometry_revision_id":"r1", "fence_id":"f1", "direction":"entering",
-                     "source_observations":[{"timestamp_s":1,"facts":{"climb_motion":True}}, {"timestamp_s":2,"facts":{"climb_motion":True}}]}
-        self.assertEqual(assess_candidate_event(candidate, self.scene)["reason"], "missing_visible_before_after_traversal")
+        self.assertEqual(assess_candidate_event(candidate(action="fence_crossing"), self.scene)["reason"], "missing_visible_before_after_traversal")
 
     def test_wrong_unknown_stale_and_occluded(self):
-        base = {"action":"fence_climb_attempt", "geometry_revision_id":"r1", "fence_id":"f1", "direction":"exiting",
-                "source_observations":[{"timestamp_s":1,"facts":{"climb_motion":True}}, {"timestamp_s":2,"facts":{"climb_motion":True}}]}
+        base = candidate(direction="exiting")
         self.assertEqual(assess_candidate_event(base, self.scene)["reason"], "wrong_or_unknown_direction")
         self.assertEqual(assess_candidate_event({**base, "direction":"entering", "geometry_revision_id":"old"}, self.scene)["reason"], "stale_geometry")
         occluded = {**base, "direction":"entering", "source_observations":[{"timestamp_s":1,"facts":{"climb_motion":True,"occluded":True}}, {"timestamp_s":2,"facts":{"climb_motion":True}}]}

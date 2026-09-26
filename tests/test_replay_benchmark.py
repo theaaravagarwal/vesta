@@ -1,5 +1,7 @@
 import copy
+import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,30 +19,17 @@ from evaluation.replay_benchmark import (
 )
 from evaluation.qualification_ledger import QualificationLedger, QualificationLedgerError
 from evaluation.replay_scoring import qualification_plan_sha256
-
-
-def plan():
-    return freeze_labels({
-        "schema_version": 2,
-        "benchmark": "test",
-        "assets": [{"id": "replay_asset0001", "path": "clip.mp4", "sha256": "a" * 64,
-                     "source_url": "https://example.test/clip", "license": "CC-BY-4.0"}],
-        "clips": [{"id": "clip-1", "asset_id": "replay_asset0001", "path": "clip.mp4", "sha256": "a" * 64,
-                    "source_id": "source-1", "view_id": "view-1", "camera_id": "cam_test0001",
-                    "session_id": "session-1", "line_id": "line_test0001", "split": "development",
-                    "label_status": "reviewed", "duration_s": 30, "events": [{
-                        "id": "truth-1", "action": "boundary_crossing", "line_id": "line_test0001",
-                        "camera_id": "cam_test0001", "source_id": "source-1", "view_id": "view-1",
-                        "session_id": "session-1", "direction": "b_to_a", "start_s": 5, "end_s": 8,
-                    }], "ordinary_intervals": [{"start_s": 10, "end_s": 30}], "gaps": []}],
-    })
+from behavior.boundary import BoundaryCollectorService, CameraSecrets
+from pilot_fixture import _Tensor, plan
 
 
 class ReplayBenchmarkTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+
     def test_isolated_app_serves_review_and_dashboard_script(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(plan(), runtime=root / "runtime")
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime")
         runner.start_isolated_service()
         try:
             review = runner._client.get("/review")
@@ -54,10 +43,8 @@ class ReplayBenchmarkTests(unittest.TestCase):
             runner.stop_isolated_service()
             runner.ledger.close()
     def test_browser_handoff_uses_the_phase_deadline_by_default(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        ready = root / "browser.ready"
-        runner = ReplayRunner(plan(), runtime=root / "runtime", serve_browser=True, browser_ready_path=ready)
+        ready = self.root / "browser.ready"
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime", serve_browser=True, browser_ready_path=ready)
         runner.isolated_url = "http://127.0.0.1:45678"
         runner._deadline = 300.0
         try:
@@ -70,10 +57,8 @@ class ReplayBenchmarkTests(unittest.TestCase):
             runner.ledger.close()
 
     def test_browser_ack_drain_stops_after_grace_not_phase_deadline(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(plan(), runtime=root / "runtime", serve_browser=True,
-                              browser_ready_path=root / "browser.ready")
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime", serve_browser=True,
+                              browser_ready_path=self.root / "browser.ready")
         runner._deadline = 1000.0
         session = {"alerts": [{"id": "event-1"}]}
         catalog = {"event-1": {"id": "event-1", "boundary_provenance": {"evidence_partial": False}}}
@@ -160,9 +145,7 @@ class ReplayBenchmarkTests(unittest.TestCase):
         heldout = plan()
         heldout["clips"][0]["split"] = "held_out"
         heldout = freeze_labels(heldout)
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(heldout, runtime=root / "runtime")
+        runner = ReplayRunner(heldout, runtime=self.root / "runtime")
         with self.assertRaisesRegex(ReplayPlanError, "phase must match"):
             runner.run(phase="development")
         runner.ledger.close()
@@ -226,46 +209,32 @@ class ReplayBenchmarkTests(unittest.TestCase):
         self.assertIn("gte(mod(n*37+20", first[first.index("-vf") + 1])
 
     def test_isolated_runner_reaches_replay_eof_with_injected_tracker(self):
-        import hashlib
-        import shutil
         import cv2
         import numpy as np
-        from behavior.boundary import BoundaryCollectorService, CameraSecrets
 
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, root, True)
-        source = root / "public-clip-proxy.mp4"
+        source = self.root / "public-clip-proxy.mp4"
         frame = np.random.default_rng(5).integers(0, 255, (72, 96, 3), dtype=np.uint8)
         writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"mp4v"), 4, (96, 72))
         for _ in range(6): writer.write(frame)
         writer.release()
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
-        replay_plan = freeze_labels({"schema_version": 2, "benchmark": "isolated", "assets": [{
-            "id": "replay_runnerasset01", "path": str(source), "sha256": digest,
-            "source_url": "https://example.test/public-clip", "license": "CC-BY-4.0"}], "clips": [{
-            "id": "runner-clip", "asset_id": "replay_runnerasset01", "path": str(source), "sha256": digest,
-            "source_id": "public-proxy", "view_id": "view-runner", "camera_id": "cam_runner001",
-            "session_id": "session-runner", "line_id": "line_runner0001", "split": "development",
-            "label_status": "unreviewed", "duration_s": 1.5, "events": [], "ordinary_intervals": [], "gaps": []}]})
-        class Tensor:
-            def __init__(self, value): self.value = value
-            def cpu(self): return self
-            def tolist(self): return self.value
-            def int(self): return self
+        replay_plan = plan(benchmark="isolated", asset={"path": str(source), "sha256": digest},
+                           clip={"path": str(source), "sha256": digest, "label_status": "unreviewed",
+                                 "duration_s": 1.5, "events": [], "ordinary_intervals": []})
         class Tracker:
             def __init__(self): self.n = 0
             def track(self, *_args, **_kwargs):
                 self.n += 1; x = 20 if self.n < 3 else 70
-                boxes = type("Boxes", (), {"xyxy": Tensor([[x, 20, x + 12, 60]]), "id": Tensor([7]), "cls": Tensor([0])})()
+                boxes = type("Boxes", (), {"xyxy": _Tensor([[x, 20, x + 12, 60]]), "id": _Tensor([7]), "cls": _Tensor([0])})()
                 return [type("Result", (), {"boxes": boxes})()]
         def collector(store, replay_root):
-            model = root / "injected.pt"; model.write_bytes(b"local")
-            return BoundaryCollectorService(store, CameraSecrets(root / "secrets"), model_path=str(model),
+            model = self.root / "injected.pt"; model.write_bytes(b"local")
+            return BoundaryCollectorService(store, CameraSecrets(self.root / "secrets"), model_path=str(model),
                                             tracker_factory=lambda _path: Tracker(), replay_root=replay_root,
                                             pre_frames=1, post_frames=1)
-        result = ReplayRunner(replay_plan, runtime=root / "runtime", poll_s=.02, timeout_s=10,
+        result = ReplayRunner(replay_plan, runtime=self.root / "runtime", poll_s=.02, timeout_s=10,
                               imgsz=1280, collector_factory=collector).run()
-        clip = result["runner-clip"]
+        clip = result["clip-1"]
         self.assertEqual(clip["status"], "done")
         self.assertTrue(clip["collector"]["metrics"]["eof"])
         self.assertEqual(clip["collector"]["reason"], "replay reached end of file")
@@ -275,26 +244,18 @@ class ReplayBenchmarkTests(unittest.TestCase):
         self.assertEqual(clip["events"][0]["context_binding"]["runtime_session_id"], clip["session_id"])
 
     def test_register_enforces_actual_staged_bytes_not_manifest_claim(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        source = root / "clip.mp4"; source.write_bytes(b"actual bytes")
-        digest = __import__("hashlib").sha256(source.read_bytes()).hexdigest()
-        small = freeze_labels({"schema_version": 2, "benchmark": "bound", "assets": [{
-            "id": "replay_boundasset01", "path": str(source), "sha256": digest, "bytes": 0,
-            "source_url": "https://example.test/clip", "license": "CC-BY-4.0"}], "clips": [{
-            "id": "bound-clip", "asset_id": "replay_boundasset01", "path": str(source), "sha256": digest,
-            "source_id": "s", "view_id": "v", "camera_id": "cam_bound001", "session_id": "x",
-            "line_id": "line_bound0001", "split": "development", "label_status": "unreviewed",
-            "duration_s": 1, "events": [], "ordinary_intervals": [], "gaps": []}]})
-        runner = ReplayRunner(small, runtime=root / "runtime")
+        source = self.root / "clip.mp4"; source.write_bytes(b"actual bytes")
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        small = plan(benchmark="bound", asset={"path": str(source), "sha256": digest, "bytes": 0},
+                     clip={"path": str(source), "sha256": digest, "label_status": "unreviewed", "duration_s": 1,
+                           "events": [], "ordinary_intervals": []})
+        runner = ReplayRunner(small, runtime=self.root / "runtime")
         with patch("evaluation.replay_benchmark.MAX_DATASET_BYTES", 1):
             with self.assertRaisesRegex(ReplayPlanError, "staging bound"):
                 runner.register(small["assets"][0])
 
     def test_diagnostic_trace_is_bounded_and_hashed_after_collection(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(plan(), runtime=root / "runtime", diagnostic_trace="trace/collector.jsonl")
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime", diagnostic_trace="trace/collector.jsonl")
         try:
             initial = runner._diagnostic_trace_record()
             self.assertEqual(initial["status"], "missing")
@@ -305,20 +266,16 @@ class ReplayBenchmarkTests(unittest.TestCase):
             self.assertEqual(record["status"], "present")
             self.assertEqual(record["path"], "trace/collector.jsonl")
             self.assertEqual(record["bytes"], 8)
-            self.assertEqual(record["sha256"], __import__("hashlib").sha256(b"frame=1\n").hexdigest())
+            self.assertEqual(record["sha256"], hashlib.sha256(b"frame=1\n").hexdigest())
         finally:
             runner.ledger.close()
 
     def test_diagnostic_trace_rejects_path_outside_runtime(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
         with self.assertRaisesRegex(ReplayPlanError, "inside the isolated runtime"):
-            ReplayRunner(plan(), runtime=root / "runtime", diagnostic_trace=root / "outside" / "trace.jsonl")
+            ReplayRunner(plan(), runtime=self.root / "runtime", diagnostic_trace=self.root / "outside" / "trace.jsonl")
 
     def test_real_collector_command_receives_optional_diagnostic_trace(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(plan(), runtime=root / "runtime", collector_script=root / "collector.py",
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime", collector_script=self.root / "collector.py",
                               diagnostic_trace="trace.jsonl", imgsz=1280)
         try:
             with patch("evaluation.replay_benchmark.subprocess.Popen") as popen:
@@ -327,7 +284,7 @@ class ReplayBenchmarkTests(unittest.TestCase):
                 command = popen.call_args.args[0]
             self.assertIn("--diagnostic-trace", command)
             self.assertEqual(command[command.index("--diagnostic-trace") + 1],
-                             str((root / "runtime" / "trace.jsonl").resolve()))
+                             str((self.root / "runtime" / "trace.jsonl").resolve()))
             self.assertEqual(command[command.index("--diagnostic-trace-max-bytes") + 1], "1024")
             self.assertEqual(command[command.index("--imgsz") + 1], "1280")
             self.assertIn("--replay-loop", command)
@@ -336,9 +293,7 @@ class ReplayBenchmarkTests(unittest.TestCase):
             runner.ledger.close()
 
     def test_inprocess_collector_does_not_claim_real_trace(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
-        runner = ReplayRunner(plan(), runtime=root / "runtime", collector_factory=lambda *_args: None,
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime", collector_factory=lambda *_args: None,
                               diagnostic_trace="trace.jsonl")
         try:
             self.assertEqual(runner._diagnostic_trace_record()["status"], "unsupported_inprocess")
@@ -346,10 +301,8 @@ class ReplayBenchmarkTests(unittest.TestCase):
             runner.ledger.close()
 
     def test_imgsz_rejects_unsupported_values(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__("shutil").rmtree, root, True)
         with self.assertRaisesRegex(ReplayPlanError, "imgsz"):
-            ReplayRunner(plan(), runtime=root / "runtime", imgsz=1279)
+            ReplayRunner(plan(), runtime=self.root / "runtime", imgsz=1279)
 
 
 if __name__ == "__main__":

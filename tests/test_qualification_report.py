@@ -13,7 +13,8 @@ from behavior.qualification import (
     current_detector_binding,
     qualification_report,
 )
-from evaluation.replay_benchmark import ReplayRunner, freeze_labels, freeze_provenance
+from evaluation.replay_benchmark import ReplayRunner, freeze_provenance
+from pilot_fixture import plan as make_plan
 
 
 def report(*, passed=True, model_sha="a" * 64, config_sha="b" * 64):
@@ -80,20 +81,8 @@ class QualificationReportTests(unittest.TestCase):
 
     def test_runner_execution_binding_round_trips_to_the_local_report(self):
         """The report accepts a shape produced by ReplayRunner, not a parallel digest."""
-        raw_plan = {
-            "schema_version": 2,
-            "benchmark": "runner-binding",
-            "assets": [{"id": "replay_binding0001", "path": "clip.mp4", "sha256": "a" * 64,
-                        "source_url": "https://example.test/clip", "license": "CC-BY-4.0"}],
-            "clips": [{"id": "clip-binding", "asset_id": "replay_binding0001", "path": "clip.mp4",
-                       "sha256": "a" * 64, "source_id": "source-binding", "view_id": "view-binding",
-                       "camera_id": "cam_binding", "session_id": "session-binding", "line_id": "line_binding00",
-                       "split": "held_out", "label_status": "reviewed", "duration_s": 30,
-                       "events": [], "ordinary_intervals": [{"start_s": 0, "end_s": 30}], "gaps": [],
-                       "recording_session_group": "recording-binding",
-                       "camera_session_group": "camera-binding", "overlap_group": "overlap-binding"}],
-        }
-        plan = freeze_labels(raw_plan)
+        plan = make_plan(benchmark="runner-binding", clip={"split": "held_out", "events": [], "ordinary_intervals": [{"start_s": 0, "end_s": 30}],
+                                                             "recording_session_group": "recording-binding", "camera_session_group": "camera-binding", "overlap_group": "overlap-binding"})
         runner = ReplayRunner(plan, runtime=self.root / "replay-runtime", timeout_s=1)
         model = self.root / "runner-detector.pt"
         model.write_bytes(b"runner detector")
