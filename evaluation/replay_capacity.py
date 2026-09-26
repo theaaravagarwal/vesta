@@ -18,14 +18,11 @@ SETUP_BUDGET_S = 120
 
 
 def _resources(process: Any | None) -> dict[str, Any]:
-    result = {"cpu_percent": None, "rss_bytes": None, "gpu": "unknown"}
+    result: dict[str, Any] = {"rss_bytes": None, "gpu": "unknown"}
     try:
-        import psutil
         if process is not None:
-            probe = psutil.Process(process.pid)
-            # A new Process object has no prior CPU sample; report CPU unknown
-            # instead of emitting a meaningless initial zero.
-            result.update(rss_bytes=probe.memory_info().rss)
+            rss_kib = subprocess.run(["ps", "-o", "rss=", "-p", str(process.pid)], capture_output=True, text=True, timeout=3, check=True).stdout.strip()
+            result["rss_bytes"] = int(rss_kib) * 1024
     except Exception:
         pass
     try:
