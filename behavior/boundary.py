@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import queue
 import threading
 import time
 import uuid
@@ -21,6 +22,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from .capture import validate_camera_id
+from .replay_source import ReplayCapture, ReplayRegistry
 
 # Must be set before OpenCV's FFmpeg backend is imported. It keeps native
 # connection diagnostics out of service stderr, where an RTSP URL can embed a
@@ -119,6 +121,77 @@ def _signed_distance(line: dict[str, Any], point: tuple[float, float]) -> tuple[
     return signed, projection
 
 
+class ReplayDiagnosticTrace:
+    """Bounded, asynchronous JSONL trace for explicitly requested replay diagnosis."""
+
+    def __init__(self, path: Path, *, max_bytes: int = 16 * 1024 * 1024, queue_size: int = 256):
+        self.path = Path(path)
+        self.max_bytes = max_bytes
+        self._queue: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=queue_size)
+        self._stopping = threading.Event()
+        self._lock = threading.Lock()
+        self._written_bytes = 0
+        self._written_records = 0
+        self._dropped = 0
+        self._status = "active"
+        self._thread = threading.Thread(target=self._write, daemon=True, name="boundary-diagnostic-trace")
+        self._thread.start()
+
+    def emit(self, record: dict[str, Any]) -> None:
+        if self._stopping.is_set():
+            return
+        try:
+            self._queue.put_nowait(record)
+        except queue.Full:
+            with self._lock:
+                self._dropped += 1
+                if self._status == "active":
+                    self._status = "queue_full"
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return {"path": str(self.path), "status": self._status,
+                    "written_records": self._written_records, "written_bytes": self._written_bytes,
+                    "dropped_records": self._dropped, "max_bytes": self.max_bytes}
+
+    def flush(self, timeout_s: float = .5) -> None:
+        deadline = time.monotonic() + timeout_s
+        while self._queue.unfinished_tasks and time.monotonic() < deadline:
+            time.sleep(.01)
+
+    def close(self) -> None:
+        self._stopping.set()
+        self._thread.join(timeout=2)
+        with self._lock:
+            if self._status == "active":
+                self._status = "closed"
+
+    def _write(self) -> None:
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("x", encoding="utf-8") as stream:
+                while not self._stopping.is_set() or not self._queue.empty():
+                    try:
+                        record = self._queue.get(timeout=.1)
+                    except queue.Empty:
+                        continue
+                    encoded = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
+                    size = len(encoded.encode("utf-8"))
+                    with self._lock:
+                        if self._written_bytes + size > self.max_bytes:
+                            self._dropped += 1
+                            self._status = "file_cap"
+                        else:
+                            stream.write(encoded)
+                            stream.flush()
+                            self._written_bytes += size
+                            self._written_records += 1
+                    self._queue.task_done()
+        except OSError:
+            with self._lock:
+                self._status = "io_error"
+
+
 @dataclass(frozen=True)
 class Crossing:
     line_id: str
@@ -141,6 +214,7 @@ class CrossingEngine:
         self._sides: dict[tuple[str, str], int] = {}
         self._observed_at: dict[tuple[str, str], float] = {}
         self._dedupe: dict[tuple[str, str, str], float] = {}
+        self.last_decisions: list[dict[str, Any]] = []
 
     def reset(self) -> None:
         self._sides.clear()
@@ -149,38 +223,56 @@ class CrossingEngine:
 
     def update(self, observations: list[dict[str, Any]], timestamp: float) -> list[Crossing]:
         crosses: list[Crossing] = []
+        self.last_decisions = []
         for observation in observations:
             track_id = str(observation.get("track_id", ""))
             point = ground_point(observation)
             if not track_id or point is None:
+                self.last_decisions.append({"track_id": track_id or None, "ground_point": point,
+                                            "decision": "missing_ground_point"})
                 continue
             for line in self.lines:
                 signed, projection = _signed_distance(line, point)
+                detail = {"line_id": line["id"], "track_id": track_id, "ground_point": list(point),
+                          "signed_side": signed, "projection": projection}
                 if not -self.endpoint_margin <= projection <= 1 + self.endpoint_margin:
+                    self.last_decisions.append({**detail, "decision": "outside_segment"})
                     continue
                 if abs(signed) < self.hysteresis:
+                    self.last_decisions.append({**detail, "decision": "hysteresis"})
                     continue
                 side = 1 if signed > 0 else -1
                 key = (line["id"], track_id)
                 old = self._sides.get(key)
                 self._sides[key] = side
-                if old is None or old == side:
+                if old is None:
                     self._observed_at[key] = timestamp
+                    self.last_decisions.append({**detail, "side": side, "decision": "new_track"})
+                    continue
+                if old == side:
+                    self._observed_at[key] = timestamp
+                    self.last_decisions.append({**detail, "side": side, "decision": "same_side"})
                     continue
                 direction = "a_to_b" if old < side else "b_to_a"
                 if line["direction"] not in {"either", direction}:
+                    self.last_decisions.append({**detail, "side": side, "previous_side": old,
+                                                "direction": direction, "decision": "direction_filter"})
                     continue
-                # A per-direction cooldown rejects duplicate jitter in one
-                # direction but preserves a genuine rapid return crossing.
                 dedupe_key = (line["id"], track_id, direction)
                 previous = self._dedupe.get(dedupe_key)
                 if previous is not None and timestamp - previous < self.dedupe_s:
+                    self.last_decisions.append({**detail, "side": side, "previous_side": old,
+                                                "direction": direction, "decision": "dedupe"})
                     continue
                 self._dedupe[dedupe_key] = timestamp
                 started_at = self._observed_at.get(key, timestamp)
                 self._observed_at[key] = timestamp
-                crosses.append(Crossing(line["id"], track_id, direction, started_at, timestamp, point))
+                crossing = Crossing(line["id"], track_id, direction, started_at, timestamp, point)
+                crosses.append(crossing)
+                self.last_decisions.append({**detail, "side": side, "previous_side": old,
+                                            "direction": direction, "decision": "emitted"})
         return crosses
+
 
 
 class CameraSecrets:
@@ -225,6 +317,61 @@ class _PendingCrossing:
     pre_frames: list[bytes]
     post_frames: list[bytes]
     sequence: int
+    media_timestamp_s: float | None = None
+    pre_media_timestamps: list[float | None] | None = None
+    post_media_timestamps: list[float | None] | None = None
+    epoch: int = 0
+
+
+class _LatestCaptureReader:
+    """Keep acquisition independent from inference, retaining one latest frame."""
+
+    def __init__(self, capture: Any):
+        self.capture = capture
+        self.cancelled = threading.Event()
+        self.condition = threading.Condition()
+        self.latest = None
+        self.eof = False
+        self.error: RuntimeError | None = None
+        self.dropped = 0
+        self.thread = threading.Thread(target=self._run, daemon=True, name="boundary-replay-read")
+        self.thread.start()
+
+    def _run(self) -> None:
+        try:
+            while not self.cancelled.is_set():
+                if isinstance(self.capture, ReplayCapture):
+                    replay = self.capture.read(lambda: self.cancelled.is_set())
+                    frame = (replay.image, replay.media_timestamp_s, replay.source_observed_at_s) if replay else None
+                else:
+                    ok, image = BoundaryCollectorService._quiet_native(self.capture.read)
+                    frame = (image, None, time.time()) if ok else None
+                with self.condition:
+                    if frame is None:
+                        self.eof = True
+                        self.condition.notify_all()
+                        return
+                    if self.latest is not None:
+                        self.dropped += 1
+                    self.latest = frame
+                    self.condition.notify_all()
+        except RuntimeError as exc:
+            with self.condition:
+                self.error = exc
+                self.condition.notify_all()
+
+    def read(self):
+        with self.condition:
+            while self.latest is None and not self.eof and self.error is None and not self.cancelled.is_set():
+                self.condition.wait(0.1)
+            if self.error:
+                raise self.error
+            frame, self.latest = self.latest, None
+            return frame
+
+    def close(self) -> None:
+        self.cancelled.set()
+        self.thread.join(timeout=2)
 
 
 class BoundaryCollectorService:
@@ -232,7 +379,14 @@ class BoundaryCollectorService:
 
     def __init__(self, store: Any, secrets: CameraSecrets, *, model_path: str | None = None,
                  tracker_factory: Callable[[str], Any] | None = None, max_cameras: int = 4,
-                 pre_frames: int = 12, post_frames: int = 8):
+                 pre_frames: int = 12, post_frames: int = 8, replay_root: Path | None = None,
+                 replay_loop: bool = False, diagnostic_trace_path: Path | None = None,
+                 diagnostic_trace_max_bytes: int = 16 * 1024 * 1024,
+                 inference_imgsz: int | None = None):
+        if (inference_imgsz is not None
+                and (isinstance(inference_imgsz, bool) or not isinstance(inference_imgsz, int)
+                     or inference_imgsz < 320 or inference_imgsz > 1920 or inference_imgsz % 32)):
+            raise ValueError("inference_imgsz must be an integer from 320 to 1920 divisible by 32")
         self.store = store
         self.secrets = secrets
         self.model_path = model_path or os.getenv("BEHAVIOR_BOUNDARY_YOLO_MODEL", "")
@@ -240,9 +394,36 @@ class BoundaryCollectorService:
         self.max_cameras = max_cameras
         self.pre_frames = pre_frames
         self.post_frames = post_frames
+        self.replay_registry = ReplayRegistry(store, replay_root) if replay_root else None
+        self.replay_loop = replay_loop
+        self.inference_imgsz = inference_imgsz
+        self.diagnostic_trace = (ReplayDiagnosticTrace(diagnostic_trace_path, max_bytes=diagnostic_trace_max_bytes)
+                                 if diagnostic_trace_path is not None else None)
         self._stop = threading.Event()
         self._runners: dict[str, tuple[threading.Thread, threading.Event]] = {}
         self._lock = threading.Lock()
+        # One model instance/process may use the GPU at a time. Tickets make
+        # admission fair across camera threads instead of letting one replay
+        # consume every inference turn.
+        self._gpu_condition = threading.Condition()
+        self._gpu_ticket = 0
+        self._gpu_serving = 0
+
+    def _track_fairly(self, tracker: Any, frame: Any):
+        with self._gpu_condition:
+            ticket = self._gpu_ticket
+            self._gpu_ticket += 1
+            while ticket != self._gpu_serving and not self._stop.is_set():
+                self._gpu_condition.wait(0.1)
+        try:
+            track_kwargs = {"persist": True, "classes": [0], "verbose": False}
+            if self.inference_imgsz is not None:
+                track_kwargs["imgsz"] = self.inference_imgsz
+            return tracker.track(frame, **track_kwargs)[0]
+        finally:
+            with self._gpu_condition:
+                self._gpu_serving += 1
+                self._gpu_condition.notify_all()
 
     def stop(self) -> None:
         self._stop.set()
@@ -252,6 +433,8 @@ class BoundaryCollectorService:
             event.set()
         for thread, _ in runners:
             thread.join(timeout=5)
+        if self.diagnostic_trace is not None:
+            self.diagnostic_trace.close()
 
     def run_forever(self, poll_s: float = 0.5) -> None:
         while not self._stop.wait(poll_s):
@@ -331,25 +514,52 @@ class BoundaryCollectorService:
                 os.close(saved)
                 os.close(null)
 
-    def _open(self, camera_id: str):
+    def _open(self, camera_id: str, config: dict[str, Any] | None = None):
+        if config and config.get("source_kind") == "replay":
+            if not self.replay_registry or not config.get("replay_asset_id"):
+                raise RuntimeError("replay source is not configured locally")
+            path, metadata = self.replay_registry.resolve(config["replay_asset_id"])
+            return ReplayCapture(path, metadata, cv2_module=self._cv2())
         cv2 = self._cv2()
-        capture = self._quiet_native(lambda: cv2.VideoCapture(self.secrets.rtsp_url(camera_id)))
+        try:
+            params = [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 1000]
+        except AttributeError as exc:
+            raise RuntimeError("OpenCV RTSP timeouts are unavailable; refusing unbounded capture") from exc
+        try:
+            capture = self._quiet_native(lambda: cv2.VideoCapture(self.secrets.rtsp_url(camera_id), cv2.CAP_FFMPEG, params))
+        except Exception as exc:
+            raise RuntimeError("RTSP timeout-enabled capture could not open") from exc
         if not capture.isOpened():
             self._quiet_native(capture.release)
             raise RuntimeError("stream unavailable")
         return capture
 
+    def _open_configured(self, camera_id: str, config: dict[str, Any]):
+        # Retain the one-argument RTSP seam used by local diagnostic tests and
+        # deploy integrations; replay is the only source needing config.
+        return self._open(camera_id, config) if config.get("source_kind") == "replay" else self._open(camera_id)
+
+    @staticmethod
+    def _read_capture(capture: Any, cancelled: threading.Event):
+        if isinstance(capture, ReplayCapture):
+            frame = capture.read(lambda: cancelled.is_set())
+            return (frame is not None, frame.image if frame else None,
+                    frame.media_timestamp_s if frame else None,
+                    frame.source_observed_at_s if frame else None)
+        ok, frame = BoundaryCollectorService._quiet_native(capture.read)
+        return ok, frame, None, None
+
     def _setup_once(self, camera_id: str, cancelled: threading.Event) -> None:
         self.store.boundary_status(camera_id, state="setup", error=None)
         try:
-            capture = self._open(camera_id)
+            capture = self._open_configured(camera_id, self.store.boundary_camera(camera_id) or {})
         except Exception:
             self.store.boundary_status(camera_id, state="error", error="reference capture could not open stream")
             return
         try:
             deadline = time.monotonic() + 12
             while not cancelled.is_set() and time.monotonic() < deadline:
-                ok, frame = self._quiet_native(capture.read)
+                ok, frame, _media_timestamp, _observed = self._read_capture(capture, cancelled)
                 if ok:
                     encoded_ok, encoded = self._cv2().imencode(".jpg", frame)
                     if encoded_ok:
@@ -393,23 +603,79 @@ class BoundaryCollectorService:
         return YOLO(self.model_path)
 
     @staticmethod
-    def _observations(result: Any, width: int, height: int) -> list[dict[str, Any]]:
+    def _tracker_output(result: Any, width: int, height: int) -> list[dict[str, Any]]:
         boxes = getattr(result, "boxes", None)
-        if boxes is None or getattr(boxes, "id", None) is None:
+        if boxes is None or getattr(boxes, "xyxy", None) is None:
             return []
         xyxy = boxes.xyxy.cpu().tolist()
-        ids = boxes.id.int().cpu().tolist()
+        ids = boxes.id.int().cpu().tolist() if getattr(boxes, "id", None) is not None else []
         classes = boxes.cls.int().cpu().tolist() if getattr(boxes, "cls", None) is not None else []
-        observations = []
+        confidences = boxes.conf.cpu().tolist() if getattr(boxes, "conf", None) is not None else []
+        raw = []
         for index, box in enumerate(xyxy):
-            if index >= len(ids) or classes and classes[index] != 0 or len(box) != 4:
+            if not isinstance(box, list) or len(box) != 4:
+                continue
+            raw.append({"bbox_xyxy": [float(value) for value in box],
+                        "track_id": str(ids[index]) if index < len(ids) else None,
+                        "class_id": int(classes[index]) if index < len(classes) else None,
+                        "confidence": float(confidences[index]) if index < len(confidences) else None})
+        return raw
+
+    @staticmethod
+    def _observations_from_raw(raw: list[dict[str, Any]], width: int, height: int) -> list[dict[str, Any]]:
+        observations = []
+        for detection in raw:
+            box, track_id, class_id = detection["bbox_xyxy"], detection["track_id"], detection["class_id"]
+            if track_id is None or class_id != 0:
                 continue
             x1, y1, x2, y2 = box
             normalized = [max(0.0, min(1.0, x1 / width)), max(0.0, min(1.0, y1 / height)),
                           max(0.0, min(1.0, x2 / width)), max(0.0, min(1.0, y2 / height))]
             if normalized[2] > normalized[0] and normalized[3] > normalized[1]:
-                observations.append({"track_id": str(ids[index]), "normalized_box": normalized})
+                observations.append({"track_id": track_id, "normalized_box": normalized})
         return observations
+
+    @classmethod
+    def _observations(cls, result: Any, width: int, height: int) -> list[dict[str, Any]]:
+        return cls._observations_from_raw(cls._tracker_output(result, width, height), width, height)
+
+    def _install_replay_diagnostic_callback(self, tracker: Any) -> dict[str, Any] | None:
+        """Snapshot postprocess detections before Ultralytics tracker filtering."""
+        if self.diagnostic_trace is None or not hasattr(tracker, "add_callback"):
+            return None
+        holder: dict[str, Any] = {"available": False, "detections": []}
+
+        def snapshot(predictor: Any) -> None:
+            try:
+                results = getattr(predictor, "results", [])
+                result = results[0] if results else None
+                shape = getattr(result, "orig_shape", None)
+                if result is None or not isinstance(shape, (tuple, list)) or len(shape) < 2:
+                    return
+                holder["detections"] = self._tracker_output(result, int(shape[1]), int(shape[0]))
+                holder["available"] = True
+            except Exception:
+                # Diagnostics must never alter tracker collection behavior.
+                holder["available"] = False
+
+        try:
+            tracker.add_callback("on_predict_postprocess_end", snapshot)
+            return holder
+        except Exception:
+            return None
+
+    @staticmethod
+    def _diagnostic_model_settings(tracker: Any) -> dict[str, Any]:
+        values = getattr(getattr(tracker, "predictor", None), "args", None)
+        if values is None:
+            values = getattr(tracker, "overrides", {})
+        output = {}
+        for key in ("imgsz", "conf"):
+            value = values.get(key) if isinstance(values, dict) else getattr(values, key, None)
+            if isinstance(value, (int, float, str, list, tuple)) and not isinstance(value, bool):
+                output[key] = value
+        return output
+
 
     def _capture_loop(self, camera_id: str, cancelled: threading.Event) -> None:
         config = self.store.boundary_camera(camera_id)
@@ -428,19 +694,75 @@ class BoundaryCollectorService:
             self.store.boundary_status(camera_id, state="error", error="person tracker model is unavailable locally")
             return
         session_id = config.get("desired_test_session_id") or f"bsess_{uuid.uuid4().hex}"
+        is_replay = config.get("source_kind") == "replay"
+        diagnostic_detector = self._install_replay_diagnostic_callback(tracker) if is_replay else None
+        replay_provenance = (config.get("source") or {}).get("provenance") if is_replay else None
+        metrics = {"frames_read": 0, "frames_dropped": 0, "evidence_dropped": 0, "epochs": 0,
+                   "media_timestamp_s": None, "replay_source_epoch_s": None, "eof": False, "partial_evidence": False,
+                   "evidence_pending": 0, "evidence_encoding": 0,
+                   "inference_last_s": None, "inference_max_s": 0.0,
+                   "schedule_lag_last_s": None, "schedule_lag_max_s": 0.0,
+                   "schedule_lag_samples": 0}
+        if self.diagnostic_trace is not None:
+            metrics["diagnostic_trace"] = self.diagnostic_trace.status()
         test_session = session_id.startswith("tsess_")
         epoch, sequence = 0, 0
         self.store.boundary_session_start(session_id, camera_id, epoch, config["active_revision_id"])
         self.store.boundary_status(camera_id, state="connecting", session_id=session_id, epoch=epoch,
-                                   sequence=sequence, error=None, alerts_paused=False, reason=None)
+                                   sequence=sequence, error=None, alerts_paused=False, reason=None,
+                                   source_kind=config.get("source_kind"), replay_asset_id=config.get("replay_asset_id"),
+                                   source_provenance=replay_provenance or {}, metrics=metrics)
         engine = CrossingEngine(lines)
         pre: deque[bytes] = deque(maxlen=self.pre_frames)
+        pre_media_timestamps: deque[float | None] = deque(maxlen=self.pre_frames)
         pending: list[_PendingCrossing] = []
+        evidence_queue: deque[tuple[_PendingCrossing, bool]] = deque(maxlen=2)
+        evidence_condition = threading.Condition()
+        evidence_stopping = threading.Event()
+        evidence_error: list[Exception] = []
+
+        def evidence_worker() -> None:
+            while True:
+                with evidence_condition:
+                    while not evidence_queue and not evidence_stopping.is_set():
+                        evidence_condition.wait(0.1)
+                    if not evidence_queue and evidence_stopping.is_set():
+                        return
+                    item, partial = evidence_queue.popleft()
+                    metrics["evidence_pending"] = len(evidence_queue)
+                    metrics["evidence_encoding"] = 1
+                    evidence_condition.notify_all()
+                try:
+                    self.store.create_boundary_event(camera_id=camera_id, session_id=session_id, epoch=item.epoch,
+                                                     sequence=item.sequence, revision_id=config["active_revision_id"],
+                                                     crossing=item.crossing, pre_frames=item.pre_frames,
+                                                     post_frames=item.post_frames, tracker_model=Path(self.model_path).name,
+                                                     evidence_partial=partial, media_timestamp_s=item.media_timestamp_s,
+                                                     pre_media_timestamps=item.pre_media_timestamps,
+                                                     post_media_timestamps=item.post_media_timestamps)
+                except Exception as exc:
+                    evidence_error.append(exc)
+                finally:
+                    metrics["evidence_encoding"] = 0
+
+        evidence_thread = threading.Thread(target=evidence_worker, daemon=True, name=f"boundary-evidence-{camera_id[-8:]}")
+        evidence_thread.start()
+
+        def enqueue_evidence(item: _PendingCrossing, partial: bool) -> bool:
+            with evidence_condition:
+                if len(evidence_queue) >= 2:
+                    metrics["evidence_dropped"] += 1
+                    return False
+                evidence_queue.append((item, partial))
+                metrics["evidence_pending"] = len(evidence_queue)
+                evidence_condition.notify()
+                return True
         test_frames: list[bytes] = []
         test_segment_started = time.monotonic()
         test_last_sample = 0.0
         session_started = test_segment_started
         capture = None
+        replay_reader: _LatestCaptureReader | None = None
         last_frame_at = 0.0
         last_alignment_check = 0.0
         unverifiable_alignment_checks = 0
@@ -465,6 +787,7 @@ class BoundaryCollectorService:
             self.store.boundary_mark_calibration_uncertain(camera_id, reason)
             engine.reset()
             pre.clear()
+            pre_media_timestamps.clear()
             pending.clear()
         try:
             while not cancelled.is_set() and not self._stop.is_set():
@@ -479,27 +802,93 @@ class BoundaryCollectorService:
                     break
                 if capture is None:
                     try:
-                        capture = self._open(camera_id)
+                        capture = self._open_configured(camera_id, config)
+                        # Native OpenCV streams and replay files acquire in
+                        # their own slot. Lightweight injected captures keep
+                        # deterministic unit-test semantics.
+                        replay_reader = (_LatestCaptureReader(capture) if isinstance(capture, ReplayCapture) or
+                                         capture.__class__.__module__.startswith("cv2") else None)
                         epoch += 1
+                        metrics["epochs"] = epoch
+                        metrics["eof"] = False
                         engine.reset()
                         pre.clear()
+                        pre_media_timestamps.clear()
                         record_gap(time.monotonic(), "capture_reconnected")
                         self.store.boundary_status(camera_id, state="running", session_id=session_id, epoch=epoch,
-                                                   sequence=sequence, error=None, alerts_paused=False, reason=None)
+                                                   sequence=sequence, error=None, alerts_paused=False, reason=None, metrics=metrics)
                     except Exception:
+                        if is_replay:
+                            self.store.boundary_status(camera_id, state="error", session_id=session_id, epoch=epoch,
+                                                       sequence=sequence, error="replay asset unavailable", alerts_paused=True,
+                                                       reason="registered replay source could not open", metrics=metrics)
+                            break
                         self.store.boundary_status(camera_id, state="reconnecting", session_id=session_id, epoch=epoch,
                                                    sequence=sequence, error="stream unavailable")
                         cancelled.wait(1.0)
                         continue
-                ok, frame = self._quiet_native(capture.read)
+                try:
+                    if replay_reader:
+                        captured = replay_reader.read()
+                        ok = captured is not None
+                        frame = captured[0] if captured else None
+                        media_timestamp_s = captured[1] if captured else None
+                        source_observed_at_s = captured[2] if captured else None
+                        metrics["frames_dropped"] = replay_reader.dropped
+                    else:
+                        ok, frame, media_timestamp_s, source_observed_at_s = self._read_capture(capture, cancelled)
+                except RuntimeError:
+                    if is_replay:
+                        self.store.boundary_status(camera_id, state="error", session_id=session_id, epoch=epoch,
+                                                   sequence=sequence, error="replay media read failed", alerts_paused=True,
+                                                   reason="replay did not reach the registered end of file")
+                        break
+                    raise
                 now = time.monotonic()
                 if not ok:
+                    if is_replay:
+                        # EOF is a normal terminal state. It must never be
+                        # treated like a failed RTSP connection and replayed.
+                        partial_evidence = bool(pending)
+                        for item in pending:
+                            # The post-roll ended with the file, not a camera
+                            # outage. Preserve what was captured and make the
+                            # shortened evidence explicit for review.
+                            enqueue_evidence(item, True)
+                        pending.clear()
+                        metrics["eof"] = True
+                        metrics["partial_evidence"] = metrics["partial_evidence"] or partial_evidence
+                        if self.replay_loop:
+                            # A loop is an explicit operator mode. Its next
+                            # pass is a new epoch with no tracker, pre-roll,
+                            # or pending-evidence state carried across EOF.
+                            if replay_reader:
+                                replay_reader.close()
+                                replay_reader = None
+                            self._quiet_native(capture.release)
+                            capture = None
+                            engine.reset()
+                            pre.clear()
+                            pre_media_timestamps.clear()
+                            self.store.boundary_status(camera_id, state="connecting", session_id=session_id, epoch=epoch,
+                                                       sequence=sequence, error=None, alerts_paused=False,
+                                                       reason="replay loop restarting; tracker state reset", metrics=metrics)
+                            continue
+                        self.store.boundary_status(camera_id, state="stopped", session_id=session_id, epoch=epoch,
+                                                   sequence=sequence, error=None, alerts_paused=False,
+                                                   reason="replay reached end of file", metrics=metrics)
+                        self.store.boundary_set_desired(camera_id, "stopped")
+                        break
                     if capture_gap_started is None:
                         capture_gap_started = now
+                    if replay_reader:
+                        replay_reader.close()
+                        replay_reader = None
                     self._quiet_native(capture.release)
                     capture = None
                     engine.reset()
                     pre.clear()
+                    pre_media_timestamps.clear()
                     continue
                 if last_frame_at and now - last_frame_at > 2.5:
                     engine.reset()
@@ -509,6 +898,15 @@ class BoundaryCollectorService:
                     record_gap(now, "capture_gap")
                 last_frame_at = now
                 sequence += 1
+                metrics["frames_read"] = sequence
+                metrics["media_timestamp_s"] = media_timestamp_s
+                if is_replay and metrics["replay_source_epoch_s"] is None and source_observed_at_s is not None and media_timestamp_s is not None:
+                    # This is the reader's frame-origin epoch, captured before
+                    # inference.  It allows an independently frozen source
+                    # PTS label to be mapped to wall time even when no alert is
+                    # produced for that clip.
+                    metrics["replay_source_epoch_s"] = source_observed_at_s - media_timestamp_s
+                evidence_timestamp_s = (media_timestamp_s if is_replay else source_observed_at_s or time.time())
                 encoded_ok, encoded = self._cv2().imencode(".jpg", frame)
                 image = bytes(encoded) if encoded_ok else b""
                 if image:
@@ -525,6 +923,7 @@ class BoundaryCollectorService:
                                 # where the fixed view could not be verified.
                                 engine.reset()
                                 pre.clear()
+                                pre_media_timestamps.clear()
                             unverifiable_alignment_checks = 0
                             alignment_uncertain = False
                             if test_session and alignment_gap_started is not None:
@@ -541,6 +940,7 @@ class BoundaryCollectorService:
                                 pause_for_alignment(reason, image)
                                 break
                     pre.append(image)
+                    pre_media_timestamps.append(evidence_timestamp_s)
                     if test_session and now - test_last_sample >= 0.2:
                         test_frames.append(image)
                         test_last_sample = now
@@ -553,13 +953,50 @@ class BoundaryCollectorService:
                 if alignment_uncertain:
                     # Pixels may still be retained for a supervised test, but
                     # no boundary semantic is emitted until alignment verifies.
+                    if self.diagnostic_trace is not None and is_replay:
+                        self.diagnostic_trace.emit({"kind": "replay_frame", "stage": "alignment_unverifiable",
+                                                    "camera_id": camera_id, "session_id": session_id,
+                                                    "source_pts_s": media_timestamp_s,
+                                                    "source_observed_at_s": source_observed_at_s,
+                                                    "frame": {"width": frame.shape[1], "height": frame.shape[0]},
+                                                    "raw_detector_available": False, "tracker_output": None,
+                                                    "observations": None,
+                                                    "line_decisions": [], "crossings": []})
+                        metrics["diagnostic_trace"] = self.diagnostic_trace.status()
                     self.store.boundary_status(camera_id, state="running", session_id=session_id, epoch=epoch,
                                                sequence=sequence, last_frame_at=time.time(), error=None,
                                                alerts_paused=True, reason="reference alignment is temporarily unverifiable")
                     continue
-                result = tracker.track(frame, persist=True, classes=[0], verbose=False)[0]
-                observations = self._observations(result, frame.shape[1], frame.shape[0])
-                crossings = engine.update(observations, now)
+                if is_replay and source_observed_at_s is not None:
+                    lag = max(0.0, time.time() - source_observed_at_s)
+                    metrics["schedule_lag_last_s"] = lag
+                    metrics["schedule_lag_max_s"] = max(metrics["schedule_lag_max_s"], lag)
+                    metrics["schedule_lag_samples"] += 1
+                if diagnostic_detector is not None:
+                    diagnostic_detector["available"] = False
+                    diagnostic_detector["detections"] = []
+                inference_started = time.monotonic()
+                result = self._track_fairly(tracker, frame)
+                inference_elapsed = time.monotonic() - inference_started
+                metrics["inference_last_s"] = inference_elapsed
+                metrics["inference_max_s"] = max(metrics["inference_max_s"], inference_elapsed)
+                raw_detections = self._tracker_output(result, frame.shape[1], frame.shape[0])
+                observations = self._observations_from_raw(raw_detections, frame.shape[1], frame.shape[0])
+                crossing_timestamp = source_observed_at_s if is_replay and source_observed_at_s is not None else now
+                crossings = engine.update(observations, crossing_timestamp)
+                if self.diagnostic_trace is not None and is_replay:
+                    self.diagnostic_trace.emit({"kind": "replay_frame", "camera_id": camera_id,
+                                                "session_id": session_id, "source_pts_s": media_timestamp_s,
+                                                "source_observed_at_s": source_observed_at_s,
+                                                "frame": {"width": frame.shape[1], "height": frame.shape[0]},
+                                                "model_settings": self._diagnostic_model_settings(tracker),
+                                                "raw_detector_available": bool(diagnostic_detector and diagnostic_detector["available"]),
+                                                "raw_detector_output": diagnostic_detector["detections"] if diagnostic_detector else None,
+                                                "tracker_output": raw_detections, "observations": observations,
+                                                "line_decisions": engine.last_decisions,
+                                                "crossings": [{"line_id": item.line_id, "track_id": item.track_id,
+                                                               "direction": item.direction} for item in crossings]})
+                    metrics["diagnostic_trace"] = self.diagnostic_trace.status()
                 ready = any(len(item.post_frames) + (1 if image else 0) >= self.post_frames for item in pending)
                 if crossings or ready:
                     # A movement between periodic health checks cannot turn
@@ -571,22 +1008,43 @@ class BoundaryCollectorService:
                 for item in pending[:]:
                     if image:
                         item.post_frames.append(image)
+                        if item.post_media_timestamps is not None:
+                            item.post_media_timestamps.append(evidence_timestamp_s)
                     if len(item.post_frames) >= self.post_frames:
-                        self.store.create_boundary_event(camera_id=camera_id, session_id=session_id, epoch=epoch,
-                                                         sequence=item.sequence, revision_id=config["active_revision_id"],
-                                                         crossing=item.crossing, pre_frames=item.pre_frames,
-                                                         post_frames=item.post_frames, tracker_model=Path(self.model_path).name)
+                        enqueue_evidence(item, False)
                         pending.remove(item)
                 for crossing in crossings:
-                    ended_at = time.time()
-                    persisted_crossing = Crossing(crossing.line_id, crossing.track_id, crossing.direction,
-                                                  ended_at - (crossing.crossed_at - crossing.started_at),
-                                                  ended_at, crossing.point)
-                    pending.append(_PendingCrossing(persisted_crossing, list(pre), [], sequence))
+                    if len(pending) >= 2:
+                        # Evidence work is bounded per camera; an overload is
+                        # explicit in the durable collector reason/heartbeat.
+                        metrics["evidence_dropped"] += 1
+                        self.store.boundary_status(camera_id, state="running", session_id=session_id, epoch=epoch,
+                                                   sequence=sequence, last_frame_at=time.time(), error=None,
+                                                   alerts_paused=False, reason="evidence queue full; candidate dropped", metrics=metrics)
+                        continue
+                    if is_replay:
+                        persisted_crossing = crossing
+                    else:
+                        ended_at = time.time()
+                        persisted_crossing = Crossing(crossing.line_id, crossing.track_id, crossing.direction,
+                                                      ended_at - (crossing.crossed_at - crossing.started_at),
+                                                      ended_at, crossing.point)
+                    pending.append(_PendingCrossing(persisted_crossing, list(pre), [], sequence, media_timestamp_s,
+                                                    list(pre_media_timestamps), [], epoch))
                 self.store.boundary_status(camera_id, state="running", session_id=session_id, epoch=epoch,
                                            sequence=sequence, last_frame_at=time.time(), error=None,
-                                           alerts_paused=False, reason=None)
+                                           alerts_paused=False, reason=None, metrics=metrics)
         finally:
+            evidence_stopping.set()
+            with evidence_condition:
+                evidence_condition.notify_all()
+            evidence_thread.join(timeout=10)
+            if evidence_thread.is_alive():
+                evidence_error.append(RuntimeError("evidence writer did not stop"))
+            metrics["evidence_pending"] = len(evidence_queue)
+            metrics["evidence_encoding"] = int(evidence_thread.is_alive())
+            if replay_reader:
+                replay_reader.close()
             if capture is not None:
                 self._quiet_native(capture.release)
             if test_session and test_frames:
@@ -597,7 +1055,21 @@ class BoundaryCollectorService:
                 except Exception:
                     self.store.boundary_status(camera_id, state="error", error="test evidence segment could not be saved")
             self.store.boundary_session_end(session_id, "stopped")
+            if evidence_error:
+                self.store.boundary_status(camera_id, state="error", session_id=session_id, epoch=epoch,
+                                           sequence=sequence, error="boundary evidence could not be saved", alerts_paused=True,
+                                           reason="evidence worker failed", metrics=metrics)
+            elif status := self.store.boundary_camera(camera_id):
+                collector = status["collector"]
+                if collector["state"] == "stopped":
+                    self.store.boundary_status(camera_id, state="stopped", session_id=session_id, epoch=epoch,
+                                               sequence=sequence, error=None, alerts_paused=False,
+                                               reason=collector["reason"], metrics=metrics)
+            if self.diagnostic_trace is not None:
+                self.diagnostic_trace.flush()
+                metrics["diagnostic_trace"] = self.diagnostic_trace.status()
             status = self.store.boundary_camera(camera_id)
-            if status and status["desired_state"] == "stopped" and status["calibration_state"] == "calibrated":
+            if (status and status["desired_state"] == "stopped" and status["calibration_state"] == "calibrated"
+                    and status["collector"]["state"] not in {"error", "paused", "stopped"}):
                 self.store.boundary_status(camera_id, state="stopped", session_id=session_id, epoch=epoch,
                                            sequence=sequence, error=None)
