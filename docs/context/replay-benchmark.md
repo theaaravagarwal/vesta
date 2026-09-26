@@ -165,24 +165,13 @@ false-alert, ordinary-exposure, or delivery claim. There was no candidate card,
 so no dashboard acknowledgement existed; UI latency is unknown/not applicable,
 not zero.
 
-The artifact does not contain per-frame detections, track IDs, normalized
-footpoints, signed line distances, projections, or gate rejection reasons, so
-the zero-event cause is unconfirmed. Plausible hypotheses for instrumentation
-are continuity loss from the 127 dropped frames, implicit tracker resize/config
-effects for a roughly 55–65 pixel person, partial pole occlusion fragmenting a
-track, or the boundary gate rejecting a footpoint outside the finite segment.
-The boundary engine uses `YOLO.track(..., persist=True, classes=[0])`; its
-signed-distance hysteresis is 0.015 (about 16 pixels at 1080p), and the segment
-endpoint margin is 0.06. These are code facts and hypotheses, not a diagnosis.
-
-Before any model or threshold change, a rerun should emit one trace row per
-processed source frame containing media PTS, read/drop status, raw person
-detections with confidence, track ID, normalized box/ground point, signed
-distance, segment projection, prior/current side, and the rejection reason. It
-should also record the effective detector image size, confidence/tracker
-configuration, and source dimensions. That trace can distinguish detector
-misses, tracker fragmentation, frame-loss timing, and boundary gating while
-preserving the frozen model/config hashes.
+The artifact does not contain per-frame detections, track IDs, footpoints,
+signed distances, or gate decisions, so this run alone cannot attribute the
+zero-event result. Relevant code facts: the boundary engine uses
+`YOLO.track(..., persist=True, classes=[0])`, its signed-distance hysteresis is
+0.015 (about 16 pixels at 1080p), and the segment endpoint margin is 0.06. The
+opt-in per-frame JSONL trace and the traced reruns that followed are recorded in
+[crossing-diagnostics.md](crossing-diagnostics.md).
 
 ## Readiness and denominators
 

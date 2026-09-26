@@ -91,47 +91,19 @@ design. Restore the previous pinned code/config/model if a candidate regresses.
 
 ## Current verification
 
-On 2026-09-18, a read-only SSH preflight reached the compute host. Its Python
-reported PyTorch 2.10.0+cu128, CUDA available, and OpenCV 4.13.0. The installed
-yolo26s.pt file exists and the disk has sufficient room for the acquisition cap.
-These checks establish feasibility only, not detection quality.
+Host feasibility (framework versions, CUDA, weights, disk headroom) is
+recorded in [compute-host.md](compute-host.md) and
+[crossing-acquisition.md](crossing-acquisition.md), which also holds the
+acquisition inventory and its independent checksum verification. The thermal
+G479 and daylight G336 development smoke misses are in
+[replay-benchmark.md](replay-benchmark.md); the 640/1280 diagnostic reruns, the
+rejected 1280 setting, and the clear-view delivery bounds are in
+[crossing-diagnostics.md](crossing-diagnostics.md). Code and configuration for
+those runs were staged at `/home/software/vesta/runs/qualification-20260918/code`;
+the deployed service has not been replaced. Automatic Monitor refresh and a
+bounded wait for browser delivery receipts are implemented.
 
-The first acquisition completed with three development clips, 900.233333
-seconds and 433,788,482 bytes. Independent read-only host checksum and ffprobe
-checks matched the recorded inventory; see [acquisition status](crossing-acquisition.md).
-Selected development intervals have been independently audited. No held-out recall, false-alert or delivery result
-has been established.
-
-The earlier isolated snapshot transfer was denied by the prior sandbox. After
-the session resumed with unrestricted access, staging succeeded at
-`/home/software/vesta/runs/qualification-20260918/code`. Real-detector development
-smoke testing completed in an isolated runtime. The deployed service has
-not been replaced. The ten-second thermal G479 development clip produced zero
-alerts for one labeled crossing, with 274 processed frames and 26 dropped
-frames. This is a measured development miss, not daylight qualification evidence.
-Automatic Monitor refresh and a bounded wait for browser delivery receipts
-have been implemented. Subsequent clear-view runs verified positive-alert browser delivery (see below).
-Local verification reached 212 passing software tests; this is implementation
-evidence only. A real desktop/mobile browser check exercises the report surface,
-not real-detector qualification.
-
-On 2026-09-20, a separate 20-second G336 daylight development crop ran with
-the frozen real detector and config. It read 473 frames, dropped 127, reached
-EOF without gaps or collector errors, and produced zero events for the
-independently reviewed clip interval 9–12 seconds (source 64–67 seconds). The artifact is
-`runtime/evaluation/daylight-20260919/predictions.json`. No dashboard receipt
-exists because no candidate card was emitted, so delivery latency is unknown.
-This result is a development smoke observation only. The artifact lacks the
-per-frame detection/track/gate trace needed to distinguish frame-drop
-continuity, tracker/resize or occlusion effects, and finite-line gating; no
-cause is claimed and no tuning was performed.
-
-
-Subsequent diagnostic runs reproduced the obstructed daylight miss at both 640
-and 1280 input size. The larger size was rejected. A separate clear-view line in
-the same recording detected its independently labeled crossing on two runs,
-with complete evidence and real visible-browser delivery bounded by 3.30 and
-3.42 seconds. These repeat one development episode; they are not independent
-qualification observations. See [diagnostic evidence](crossing-diagnostics.md).
-The required three-view corpus, ordinary hours, and untouched evaluation remain
-incomplete; do not recommend user testing yet.
+These runs repeat one development episode and establish feasibility, not
+qualification. No held-out recall, false-alert, or delivery result exists; the
+required three-view corpus, ordinary hours, and untouched evaluation remain
+incomplete. Do not recommend user testing yet.
