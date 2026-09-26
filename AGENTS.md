@@ -27,6 +27,7 @@ Key areas:
 - Run the app: `./run.sh`
 - Run the focused test suite: `uv run python -m unittest discover -s tests`
 - Run a single test module: `uv run python -m unittest tests.test_behavior`
+- Enable the commit checks once per clone: `git config core.hooksPath .githooks`
 
 The local service normally listens at `http://127.0.0.1:33263`. GPU inference,
 RTSP access, ffmpeg, and the llama.cpp-compatible endpoint are environment
@@ -45,6 +46,18 @@ dependent; do not treat their absence as a unit-test failure.
 - Treat `person-detect/` and `video-understanding/` as separate experiments
   unless a task explicitly integrates them into the main application.
 - Avoid broad cleanup in the same change as a focused feature or fix.
+
+## Git Hygiene
+
+- Commit finished work before ending a task. One focused commit per feature or
+  fix, grouped by what changed together, not by file type. Do not leave a
+  finished task uncommitted for the next session to sort out.
+- Run the test suite before committing; the `.githooks/pre-commit` hook also
+  runs it and refuses secrets and files over 5 MB. Use `--no-verify` only for
+  a deliberate, explained exception.
+- Subject line in the imperative, under 72 characters, matching `git log`.
+- Generated data belongs in `.gitignore`, never in a commit. If `git status`
+  shows an artifact, add the pattern instead of committing the file.
 
 ## Product and Safety Boundaries
 

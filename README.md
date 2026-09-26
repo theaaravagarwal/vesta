@@ -86,6 +86,7 @@ YOLO does the person/motion gating. A llama.cpp OpenAI-compatible endpoint (Qwen
 
 ```bash
 uv sync
+git config core.hooksPath .githooks   # commit checks: secrets, size, tests
 ./run.sh
 ```
 

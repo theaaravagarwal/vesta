@@ -1,0 +1,28 @@
+#!/bin/sh
+# Commit sanitation: no secrets, no large artifacts, tests pass.
+# Enable once per clone: git config core.hooksPath .githooks
+# Bypass for a deliberate exception: git commit --no-verify
+set -e
+staged=$(git diff --cached --name-only --diff-filter=AM)
+[ -z "$staged" ] && exit 0
+
+if git diff --cached -U0 -- $staged | grep -E '^\+[^+]' | grep -vi placeholder \
+   | grep -nEi 'rtsp://[^/ "]*:[^/ "]*@|(api|auth)[_-]?(key|token)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY'; then
+  echo "pre-commit: possible secret in staged diff (above). Use a placeholder." >&2
+  exit 1
+fi
+
+for f in $staged; do
+  size=$(wc -c < "$f")
+  if [ "$size" -gt 5000000 ]; then
+    echo "pre-commit: $f is $size bytes; keep artifacts out of git (see .gitignore)." >&2
+    exit 1
+  fi
+done
+
+# ponytail: runs tests on the worktree, not the index; stash-and-test if partial stages ever bite
+if ! out=$(uv run python -m unittest discover -s tests 2>&1); then
+  printf '%s\n' "$out" | tail -25 >&2
+  echo "pre-commit: tests failed." >&2
+  exit 1
+fi
