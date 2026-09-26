@@ -11,7 +11,6 @@ import json
 import math
 import os
 import re
-import queue
 import threading
 import time
 import uuid
@@ -122,31 +121,42 @@ def _signed_distance(line: dict[str, Any], point: tuple[float, float]) -> tuple[
 
 
 class ReplayDiagnosticTrace:
-    """Bounded, asynchronous JSONL trace for explicitly requested replay diagnosis."""
+    """Bounded JSONL trace for explicitly requested replay diagnosis."""
 
-    def __init__(self, path: Path, *, max_bytes: int = 16 * 1024 * 1024, queue_size: int = 256):
+    # ponytail: synchronous write on the capture thread; add a writer thread if trace I/O ever stalls replay
+    def __init__(self, path: Path, *, max_bytes: int = 16 * 1024 * 1024):
         self.path = Path(path)
         self.max_bytes = max_bytes
-        self._queue: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=queue_size)
-        self._stopping = threading.Event()
         self._lock = threading.Lock()
         self._written_bytes = 0
         self._written_records = 0
         self._dropped = 0
         self._status = "active"
-        self._thread = threading.Thread(target=self._write, daemon=True, name="boundary-diagnostic-trace")
-        self._thread.start()
+        self._stream = None
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._stream = self.path.open("x", encoding="utf-8")
+        except OSError:
+            self._status = "io_error"
 
     def emit(self, record: dict[str, Any]) -> None:
-        if self._stopping.is_set():
-            return
-        try:
-            self._queue.put_nowait(record)
-        except queue.Full:
-            with self._lock:
+        encoded = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
+        size = len(encoded.encode("utf-8"))
+        with self._lock:
+            if self._stream is None:
+                return
+            if self._written_bytes + size > self.max_bytes:
                 self._dropped += 1
-                if self._status == "active":
-                    self._status = "queue_full"
+                self._status = "file_cap"
+                return
+            try:
+                self._stream.write(encoded)
+                self._stream.flush()
+            except OSError:
+                self._status = "io_error"
+                return
+            self._written_bytes += size
+            self._written_records += 1
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -155,41 +165,15 @@ class ReplayDiagnosticTrace:
                     "dropped_records": self._dropped, "max_bytes": self.max_bytes}
 
     def flush(self, timeout_s: float = .5) -> None:
-        deadline = time.monotonic() + timeout_s
-        while self._queue.unfinished_tasks and time.monotonic() < deadline:
-            time.sleep(.01)
+        return None  # writes are synchronous
 
     def close(self) -> None:
-        self._stopping.set()
-        self._thread.join(timeout=2)
         with self._lock:
+            if self._stream is not None:
+                self._stream.close()
+                self._stream = None
             if self._status == "active":
                 self._status = "closed"
-
-    def _write(self) -> None:
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("x", encoding="utf-8") as stream:
-                while not self._stopping.is_set() or not self._queue.empty():
-                    try:
-                        record = self._queue.get(timeout=.1)
-                    except queue.Empty:
-                        continue
-                    encoded = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
-                    size = len(encoded.encode("utf-8"))
-                    with self._lock:
-                        if self._written_bytes + size > self.max_bytes:
-                            self._dropped += 1
-                            self._status = "file_cap"
-                        else:
-                            stream.write(encoded)
-                            stream.flush()
-                            self._written_bytes += size
-                            self._written_records += 1
-                    self._queue.task_done()
-        except OSError:
-            with self._lock:
-                self._status = "io_error"
 
 
 @dataclass(frozen=True)
@@ -634,10 +618,6 @@ class BoundaryCollectorService:
             if normalized[2] > normalized[0] and normalized[3] > normalized[1]:
                 observations.append({"track_id": track_id, "normalized_box": normalized})
         return observations
-
-    @classmethod
-    def _observations(cls, result: Any, width: int, height: int) -> list[dict[str, Any]]:
-        return cls._observations_from_raw(cls._tracker_output(result, width, height), width, height)
 
     def _install_replay_diagnostic_callback(self, tracker: Any) -> dict[str, Any] | None:
         """Snapshot postprocess detections before Ultralytics tracker filtering."""

@@ -2022,6 +2022,10 @@ def create_app(config: dict | None = None) -> Flask:
 def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: CameraQueue | None = None,
                        boundary_secrets: CameraSecrets | None = None):
     bp = Blueprint("behavior", __name__)
+
+    @bp.errorhandler(ValueError)
+    def _invalid_request(exc):
+        return json_error(str(exc))
     camera_queue = camera_queue or CameraQueue(store, CameraQueueLimits())
     boundary_secrets = boundary_secrets or CameraSecrets(store.root / "camera-secrets")
 
@@ -2073,11 +2077,8 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
 
     @bp.get("/api/cameras/<camera_id>/previews/<preview_id>")
     def boundary_preview(camera_id, preview_id):
-        try:
-            validate_camera_id(camera_id)
-            preview_id = validate_id(preview_id, PREVIEW_ID, "preview id")
-        except ValueError as exc:
-            return json_error(str(exc))
+        validate_camera_id(camera_id)
+        preview_id = validate_id(preview_id, PREVIEW_ID, "preview id")
         row = store.one("SELECT path FROM boundary_previews WHERE id=? AND camera_id=?", (preview_id, camera_id))
         if not row or not Path(row["path"]).is_file():
             return json_error("reference preview not found", 404)
@@ -2110,10 +2111,7 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
 
     @bp.get("/api/cameras/<camera_id>/reference-views/<revision_id>")
     def boundary_reference_image(camera_id, revision_id):
-        try:
-            revision_id = validate_id(revision_id, VIEW_ID, "view revision id")
-        except ValueError as exc:
-            return json_error(str(exc))
+        revision_id = validate_id(revision_id, VIEW_ID, "view revision id")
         row = store.one("SELECT image_path FROM boundary_view_revisions WHERE id=? AND camera_id=?", (revision_id, camera_id))
         if not row or not Path(row["image_path"]).is_file():
             return json_error("reference view not found", 404)
@@ -2155,10 +2153,7 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
 
     @bp.get("/api/cameras/<camera_id>/sessions")
     def boundary_session_list(camera_id):
-        try:
-            validate_camera_id(camera_id)
-        except ValueError as exc:
-            return json_error(str(exc))
+        validate_camera_id(camera_id)
         return jsonify({"sessions": store.boundary_sessions(camera_id)})
 
     @bp.post("/api/cameras/<camera_id>/test-sessions/start")
@@ -2274,10 +2269,7 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
 
     @bp.get("/api/cameras/<camera_id>/sessions/<session_id>")
     def boundary_session_detail(camera_id, session_id):
-        try:
-            validate_camera_id(camera_id)
-        except ValueError as exc:
-            return json_error(str(exc))
+        validate_camera_id(camera_id)
         session = store.boundary_session(camera_id, session_id)
         return jsonify(session) if session else json_error("session not found", 404)
 
@@ -2400,18 +2392,12 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
     @bp.post("/api/cameras/<camera_id>/chunks")
     def camera_chunk(camera_id):
         """Receive one finite, video-only browser chunk and reserve its job atomically."""
-        try:
-            camera_id = validate_camera_id(camera_id)
-        except ValueError as exc:
-            return json_error(str(exc))
+        camera_id = validate_camera_id(camera_id)
         content_length = request.content_length
         if content_length is not None and content_length > MAX_CAMERA_CHUNK_BYTES + MAX_CAMERA_MULTIPART_OVERHEAD_BYTES:
             return json_error("camera chunk too large", 413)
-        try:
-            session_id = validate_session_id(request.form.get("capture_session_id"))
-            chunk_id = validate_chunk_id(request.form.get("chunk_id"))
-        except ValueError as exc:
-            return json_error(str(exc))
+        session_id = validate_session_id(request.form.get("capture_session_id"))
+        chunk_id = validate_chunk_id(request.form.get("chunk_id"))
         existing = camera_queue.receipt(camera_id, session_id, chunk_id)
         if existing:
             return jsonify({
@@ -2481,10 +2467,7 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
 
     @bp.get("/api/cameras/<camera_id>")
     def camera_status(camera_id):
-        try:
-            camera_id = validate_camera_id(camera_id)
-        except ValueError as exc:
-            return json_error(str(exc))
+        camera_id = validate_camera_id(camera_id)
         pilot = boundary_payload(camera_id)
         if pilot:
             return jsonify(pilot)

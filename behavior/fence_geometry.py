@@ -145,7 +145,3 @@ def assess_candidate_event(candidate: Mapping[str, Any], revision: Mapping[str, 
     if not traversal:
         return {"status": "suppressed", "reason": "missing_visible_before_after_traversal"}
     return {"status": "supported", "supported": True, "reason": "temporal_traversal", "fence_id": fence_id}
-
-
-def validate_candidate_event(candidate: Mapping[str, Any], revision: Mapping[str, Any]) -> dict[str, Any]:
-    return assess_candidate_event(candidate, revision)
