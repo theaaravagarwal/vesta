@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-09-16T19:48:55.558Z",
         "reason": "Jinja url_for stylesheet link is not resolved by detector; actual CSS sets body 14px and h1 24px (1.71x)"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "templates/benchmarks.html"
+        ],
+        "createdAt": "2026-09-20T16:31:54.278Z",
+        "reason": "Detector cannot resolve Jinja url_for stylesheet. Browser-verified sizes are body 15px, h1 36–40px, h2 22px; desktop/mobile screenshots confirm the hierarchy."
       }
     ]
   }

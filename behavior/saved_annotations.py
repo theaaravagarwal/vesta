@@ -1,0 +1,148 @@
+"""Explicit, queued tracking replay for saved videos; never changes old events."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import Blueprint, abort, jsonify, render_template, request
+
+
+def source_digest(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def annotation_path(store, vid):
+    return store.root / 'annotations' / (hashlib.sha256(vid.encode()).hexdigest() + '.json')
+
+
+def track_saved_video(path, duration, cancelled, progress):
+    import cv2
+    from ultralytics import YOLO
+    model_path = Path(os.getenv('BEHAVIOR_YOLO_MODEL', str(Path(__file__).resolve().parent.parent / 'person-detect/yolo26s.pt')))
+    if not model_path.is_file():
+        raise ValueError('Configured person model is unavailable')
+    model = YOLO(str(model_path))
+    cap = cv2.VideoCapture(str(path))
+    frames, next_sample, previous = [], 0., -1.
+    started = time.monotonic()
+    try:
+        while True:
+            if cancelled():
+                raise InterruptedError('Annotated replay cancelled')
+            if time.monotonic() - started > 1800:
+                raise TimeoutError('Annotated replay exceeded its 30 minute limit')
+            ok, image = cap.read()
+            if not ok:
+                break
+            t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+            if not math.isfinite(t) or t < 0 or t <= previous:
+                raise ValueError('Source timestamps are unavailable or not increasing')
+            previous = t
+            if t + .001 < next_sample:
+                continue
+            next_sample = t + .2
+            result = model.track(image, persist=True, classes=[0], tracker='bytetrack.yaml', verbose=False,
+                                 device=os.getenv('BEHAVIOR_YOLO_DEVICE', '0'))[0]
+            tracks = []
+            if result.boxes is not None and result.boxes.id is not None:
+                for ident, box, confidence in zip(result.boxes.id.tolist(), result.boxes.xyxyn.tolist(), result.boxes.conf.tolist()):
+                    tracks.append({'id':str(int(ident)), 'box':[max(0.,min(1.,float(v))) for v in box],
+                                   'confidence':float(confidence), 'decision':None})
+            frames.append({'t':t,'tracks':tracks,'decisions':[]})
+            progress(min(95, int(t / duration * 95)))
+            if len(frames) > 18000:
+                raise ValueError('Annotated replay exceeds the sample limit')
+    finally:
+        cap.release()
+    if not frames:
+        raise ValueError('No frames decoded')
+    return frames
+
+
+def run_annotation_job(worker, job):
+    from .video_annotations import validate_annotations
+    v = worker.store.one('SELECT * FROM videos WHERE id=?', (job['video_id'],))
+    if not v or not Path(v['path']).is_file():
+        raise ValueError('Saved source video is unavailable')
+    path, duration = Path(v['path']), float(v['duration_s'] or 0)
+    if not 0 < duration <= 3600:
+        raise ValueError('Annotated replay requires a saved clip of at most one hour')
+    source_hash = source_digest(path)
+    with worker.model_lock:
+        frames = track_saved_video(path, duration, lambda:worker.cancelled(job['id']),
+                                   lambda p:worker.setjob(job['id'],stage='tracking',progress=p))
+    if worker.cancelled(job['id']):
+        raise InterruptedError('Annotated replay cancelled')
+    # Existing event track IDs belong to a different inference run. Do not attach
+    # those labels to the newly generated tracks, or imply this replay found them.
+    artifact = {'schema_version':1,'video_sha256':source_hash,'run_id':job['id'],'duration_s':duration,
+                'frames':frames,'events':[],'geometry':{'lines':[],'fences':[]}}
+    artifact = validate_annotations(artifact)
+    if source_digest(path) != source_hash:
+        raise ValueError('Saved source changed while annotations were generated')
+    target = annotation_path(worker.store, v['id'])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix('.tmp')
+    encoded = json.dumps(artifact,separators=(',',':')).encode()
+    if len(encoded) > 16 * 1024 * 1024:
+        raise ValueError('Annotation artifact exceeds 16 MiB')
+    temporary.write_bytes(encoded)
+    temporary.replace(target)
+    worker.setjob(job['id'],status='done',stage='done',progress=100,error=None)
+
+
+def register_saved_annotations(app, store):
+    bp = Blueprint('saved_annotations', __name__)
+
+    @bp.get('/videos/<vid>/inspect')
+    def inspect_video(vid):
+        v=store.one('SELECT * FROM videos WHERE id=?', (vid,))
+        if not v or v['status']=='evicted': abort(404)
+        return render_template('annotated_review.html', video=dict(v))
+
+    @bp.get('/api/videos/<vid>/annotations')
+    def annotations(vid):
+        from .video_annotations import validate_annotations
+        v=store.one('SELECT * FROM videos WHERE id=?', (vid,))
+        if not v or v['status']=='evicted' or not Path(v['path']).is_file(): abort(404)
+        p=annotation_path(store,vid)
+        if not p.is_file(): abort(404)
+        if p.stat().st_size > 16*1024*1024: abort(422)
+        try:
+            artifact=validate_annotations(json.loads(p.read_text()))
+            if artifact['video_sha256'] != source_digest(v['path']): abort(409)
+        except (ValueError, TypeError, KeyError): abort(422)
+        return jsonify(artifact)
+
+    @bp.get('/api/videos/<vid>/annotation-job')
+    def annotation_job(vid):
+        if not store.one('SELECT 1 FROM videos WHERE id=?',(vid,)): abort(404)
+        j=store.one("SELECT * FROM jobs WHERE video_id=? AND type='annotations' ORDER BY created_at DESC LIMIT 1",(vid,))
+        return jsonify({'job': store.job(j) if j else None})
+
+    @bp.post('/api/videos/<vid>/annotations/replay')
+    def replay(vid):
+        with store.lock:
+            v=store.one('SELECT * FROM videos WHERE id=?',(vid,))
+            if not v or v['status']=='evicted' or not Path(v['path']).is_file(): abort(404)
+            if v['status'] in ('queued','processing'): return jsonify(error='Wait for current analysis to finish'),409
+            if not v['duration_s'] or not 0 < float(v['duration_s']) <= 3600: return jsonify(error='Clip must be at most one hour'),422
+            existing=store.one("SELECT * FROM jobs WHERE video_id=? AND status IN ('queued','processing')",(vid,))
+            if existing: return jsonify(error='This video already has an active job'),409
+            if store.one("SELECT count(*) AS n FROM jobs WHERE status IN ('queued','processing')")['n']>=8:
+                return jsonify(error='Analysis queue is full'),429
+            now=datetime.now(timezone.utc).isoformat();jid=uuid.uuid4().hex
+            store.run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',(jid,vid,'annotations','queued',0,'queued',None,now,now,0))
+        return jsonify({'job':store.job(store.one('SELECT * FROM jobs WHERE id=?',(jid,)))}),202
+
+    app.register_blueprint(bp)

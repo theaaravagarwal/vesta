@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Benchmark results · Vesta</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='benchmarks.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='annotated-player.css') }}">
+</head>
+<body class="benchmark-page">
+  <a class="benchmark-skip" href="#benchmark-main">Skip to benchmark results</a>
+  <header class="benchmark-topbar">
+    <a class="benchmark-brand" href="/review" aria-label="Vesta review home"><span class="benchmark-mark" aria-hidden="true">V</span><span>Vesta</span><span class="benchmark-divider">/</span><span class="benchmark-context">Benchmarks</span></a>
+    <nav class="benchmark-nav" aria-label="Primary">
+      <a href="/review">Review</a>
+      <a href="/benchmarks" aria-current="page">Benchmark results</a>
+    </nav>
+  </header>
+
+  <main class="benchmark-main" id="benchmark-main">
+    {% if report %}
+      {% set overall = report.overall or {} %}
+      {% set hero = report.hero or {} %}
+      {% set dataset = report.dataset or {} %}
+      <section class="benchmark-heading" aria-labelledby="benchmark-title">
+        <div>
+          <h1 id="benchmark-title">Benchmark results</h1>
+          <p>{{ overall.summary or 'A published replay example with its evidence and delivery boundary.' }}</p>
+        </div>
+        <span class="benchmark-status {{ 'is-qualified' if overall.qualified else 'is-incomplete' }}">{{ 'Qualified' if overall.qualified else 'Not qualified' }}</span>
+      </section>
+
+      <section class="benchmark-hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h2 id="hero-title">{{ hero.title or 'Watch the successful crossing' }}</h2>
+          <p>{{ hero.description or 'The video and run table show exactly what this example measured.' }}</p>
+          {% if dataset.name %}
+            <dl class="dataset-details">
+              <div><dt>Dataset</dt><dd>{{ dataset.name }}</dd></div>
+              {% if dataset.attribution %}<div><dt>Attribution</dt><dd>{{ dataset.attribution }}</dd></div>{% endif %}
+            </dl>
+          {% endif %}
+          {% if dataset.source_url %}<a class="source-link" href="{{ dataset.source_url }}" rel="noopener noreferrer">View source and terms</a>{% endif %}
+          {% if hero.evidence_asset %}<a class="evidence-link" href="{{ url_for('benchmark_showcase.media', asset_id=hero.evidence_asset) }}">Open detector evidence</a>{% endif %}
+        </div>
+        <figure class="benchmark-video">
+          <div class="benchmark-video-stage" data-annotated-player{% if hero.annotation_file %} data-annotations-url="/benchmarks/annotations.json"{% endif %} data-annotated-player-mode="demo">
+            <video controls preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=hero.video_asset) }}">
+              Your browser does not support embedded video. Use the source link to review the dataset.
+            </video>
+          </div>
+          <figcaption>{% if hero.crossing_s is defined and hero.crossing_s is not none %}Crossing about 00:{{ '%02d'|format(hero.crossing_s|round(0, 'common')|int) }} · {% endif %}Pre-recorded source clip. Geometry and tracking overlays appear only when a reviewed annotation artifact is available.</figcaption>
+        </figure>
+      </section>
+
+      {% if report.comparison %}
+      <section class="benchmark-hero benchmark-comparison" aria-labelledby="comparison-title">
+        <div class="hero-copy"><h2 id="comparison-title">{{ report.comparison.title }}</h2><p>{{ report.comparison.description }}</p><p class="benchmark-note">Known miss: this reviewed example contains an expected crossing without a detected event.</p></div>
+        <figure class="benchmark-video"><div class="benchmark-video-stage" data-annotated-player data-annotations-url="/benchmarks/comparison/annotations.json" data-annotated-player-mode="inspector"><video controls preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=report.comparison.video_asset) }}">Your browser does not support embedded video.</video></div><figcaption>Inspector view shows the reviewed expected marker and preserves the missed outcome.</figcaption></figure>
+      </section>
+      {% endif %}
+
+      <section class="run-results" aria-labelledby="run-results-title">
+        <div class="section-heading"><div><h2 id="run-results-title">Run results</h2><p>Two successful replays are shown beside a known obstructed case.</p></div></div>
+        <div class="table-wrap">
+          <table>
+            <caption>Published benchmark replay results</caption>
+            <thead><tr><th scope="col">Run</th><th scope="col">Outcome</th><th scope="col">Crossings</th><th scope="col">Delivery bound</th><th scope="col">Notes</th></tr></thead>
+            <tbody>
+              {% for run in report.runs or [] %}
+                <tr>
+                  <th scope="row"><span class="run-label">{{ run.label or run.id }}</span><span class="run-id">{{ run.id }}</span></th>
+                  <td><span class="outcome {{ 'outcome-success' if run.outcome|lower in ['detected', 'success', 'passed'] else 'outcome-failure' }}">{{ run.outcome or 'Not measured' }}</span></td>
+                  <td class="tabular">{{ run.hits if run.hits is not none else 'Not measured' }} / {{ run.expected if run.expected is not none else 'Not measured' }}</td>
+                  <td class="tabular">{{ ('%.2f s'|format(run.delivery_bound_s)) if run.delivery_bound_s is not none else 'Not measured' }}</td>
+                  <td>{{ run.notes or 'No run note supplied.' }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5">No run details published yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="benchmark-note" aria-label="How to read this example">
+        <h2>How to read this example</h2>
+        <p>The two successful rows replay the same crossing twice. They demonstrate the collector path and delivery bounds; they are not independent accuracy measurements.</p>
+        <p>This page does not establish performance across people, scenes, or hours, and it makes no claim about theft, intent, or authorization.</p>
+      </aside>
+    {% else %}
+      <section class="benchmark-empty" aria-labelledby="benchmark-empty-title">
+        <h1 id="benchmark-empty-title">No benchmark examples published yet</h1>
+        <p>Results will appear here after a replay report is reviewed and published.</p>
+        <a class="empty-link" href="/review">Back to Review</a>
+      </section>
+    {% endif %}
+  </main>
+  <script src="{{ url_for('static', filename='annotated-player.js') }}" defer></script>
+</body>
+</html>
