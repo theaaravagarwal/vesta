@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from pathlib import Path
+from statistics import fmean
 from typing import Any
 
 from evaluation.metrics import temporal_iou
+from evaluation.replay_scoring import _finite
 
 PILOT_SCHEMA_VERSION = 1
 REQUIRED_STAGED = 20
@@ -20,10 +21,6 @@ MIN_STAGED_MATCHES = 18
 MAX_LATENCY_S = 10.0
 MIN_ORDINARY_EXPOSURE_S = 3600.0
 MAX_ORDINARY_FALSE_ALERTS = 3
-
-
-def _finite(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _span(row: dict[str, Any], name: str, *, allow_point: bool = False) -> None:
@@ -184,7 +181,7 @@ def score_pilot_session(session: dict[str, Any], *, iou_threshold: float = 0.3) 
         "failed_alerts": failed_alerts,
         "gaps": session.get("gaps", []),
         "latency_s": latencies,
-        "mean_latency_s": sum(latencies) / len(latencies) if latencies else None,
+        "mean_latency_s": fmean(latencies) if latencies else None,
         "crossing_results": crossing_rows,
         "note": "Missing, failed, gaps, and unknown latency are reported explicitly and never count as safe negatives; unknown latency cannot pass. Render ack receipt is an upper bound, not a claimed exact client display timestamp.",
     }

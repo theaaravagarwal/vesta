@@ -1,10 +1,10 @@
 """Validation and public sanitization for video annotation artifacts."""
 from __future__ import annotations
 from typing import Any
-import math
 import re
 
-def _finite(v): return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v)
+from evaluation.replay_scoring import _finite
+
 def _text(v): return isinstance(v,str)
 def _point(v): return isinstance(v,list) and len(v)==2 and all(_finite(x) for x in v)
 def validate_annotations(value: Any) -> dict[str, Any]:

@@ -9,13 +9,12 @@ paths, and remote media are never exposed.
 from __future__ import annotations
 
 import json
-import math
-import hashlib
 from pathlib import Path
 from typing import Any
 
 from flask import Blueprint, abort, jsonify, render_template, send_file
-from .video_annotations import sanitize_annotation
+from .replay_source import sha256_file
+from .video_annotations import _finite, sanitize_annotation
 
 _annotation_cache: dict[tuple[str, int, int], dict[str, Any] | None] = {}
 
@@ -41,13 +40,6 @@ def _load_annotation(path: Path) -> dict[str, Any] | None:
     _annotation_cache[key] = result
     return result
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""): digest.update(chunk)
-    return digest.hexdigest()
-def _finite_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _safe_asset_path(value: Any) -> str | None:
@@ -62,7 +54,7 @@ def _safe_asset_path(value: Any) -> str | None:
 def _normalized_point(value: Any) -> list[float] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         return None
-    if not all(_finite_number(item) and 0 <= item <= 1 for item in value):
+    if not all(_finite(item) and 0 <= item <= 1 for item in value):
         return None
     return [float(value[0]), float(value[1])]
 
@@ -113,7 +105,7 @@ def _sanitize_report(value: Any) -> dict[str, Any] | None:
         if run["hits"] > run["expected"]:
             return None
         delivery_bound = run.get("delivery_bound_s")
-        if delivery_bound is not None and (not _finite_number(delivery_bound) or delivery_bound < 0):
+        if delivery_bound is not None and (not _finite(delivery_bound) or delivery_bound < 0):
             return None
         clean_runs.append({field: run[field] for field in (*string_fields, "hits", "expected")})
         clean_runs[-1]["delivery_bound_s"] = delivery_bound
@@ -130,7 +122,7 @@ def _sanitize_report(value: Any) -> dict[str, Any] | None:
     if ("line_start" in hero or "line_end" in hero) and (line_start is None or line_end is None):
         return None
     crossing_s = hero.get("crossing_s")
-    if crossing_s is not None and (not _finite_number(crossing_s) or crossing_s < 0):
+    if crossing_s is not None and (not _finite(crossing_s) or crossing_s < 0):
         return None
     result = {
         "hero": {field: hero[field] for field in ("title", "description", "video_asset")},
@@ -219,7 +211,7 @@ def register_benchmark_showcase(app: Any, root: Path) -> Blueprint:
         video_path = _media_path(root_path, report, report["hero"]["video_asset"])
         if video_path is None:
             abort(404)
-        if annotation.get("video_sha256") != _sha256(video_path):
+        if annotation.get("video_sha256") != sha256_file(video_path):
             return jsonify({"error": "annotation video hash mismatch"}), 409
         return jsonify(annotation)
 
@@ -238,7 +230,7 @@ def register_benchmark_showcase(app: Any, root: Path) -> Blueprint:
         video = _media_path(root_path, report, comparison["video_asset"])
         if annotation is None or video is None:
             abort(404)
-        if annotation.get("video_sha256") != _sha256(video):
+        if annotation.get("video_sha256") != sha256_file(video):
             return jsonify({"error": "annotation video hash mismatch"}), 409
         return jsonify(annotation)
 

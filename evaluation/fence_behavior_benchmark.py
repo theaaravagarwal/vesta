@@ -13,19 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from behavior import TemporalAnalyzer
+from behavior.replay_source import sha256_file
 from behavior.fence_geometry import assess_candidate_event, validate_scene_revision
 from behavior.fence_recognition import MAX_FRAME_PAIRS, MAX_IMAGE_EDGE, MAX_TOKENS, infer_fence_candidates, selected_frame_pairs
 
 MAX_WINDOWS = 5
 MAX_CLIP_S = 120.0
-
-
-def _digest_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def _digest_json(value: Any) -> str:
@@ -80,7 +73,7 @@ def run_benchmark(video: Path, geometry: dict, *, analyzer: Any = None, max_wind
     if not windows:
         raise ValueError("no windows processed")
     processed_seconds = sum(window["end_s"] - window["start_s"] for window in windows if window["status"] == "ok")
-    source_hash = _digest_file(video)
+    source_hash = sha256_file(video)
     geometry_hash = _digest_json(scene)
     return {
         "schema_version": 1,

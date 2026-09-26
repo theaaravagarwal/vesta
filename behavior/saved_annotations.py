@@ -12,13 +12,7 @@ from pathlib import Path
 
 from flask import Blueprint, abort, jsonify, render_template, request
 
-
-def source_digest(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+from .replay_source import sha256_file
 
 
 def annotation_path(store, vid):
@@ -77,7 +71,7 @@ def run_annotation_job(worker, job):
     path, duration = Path(v['path']), float(v['duration_s'] or 0)
     if not 0 < duration <= 3600:
         raise ValueError('Annotated replay requires a saved clip of at most one hour')
-    source_hash = source_digest(path)
+    source_hash = sha256_file(path)
     with worker.model_lock:
         frames = track_saved_video(path, duration, lambda:worker.cancelled(job['id']),
                                    lambda p:worker.setjob(job['id'],stage='tracking',progress=p))
@@ -88,7 +82,7 @@ def run_annotation_job(worker, job):
     artifact = {'schema_version':1,'video_sha256':source_hash,'run_id':job['id'],'duration_s':duration,
                 'frames':frames,'events':[],'geometry':{'lines':[],'fences':[]}}
     artifact = validate_annotations(artifact)
-    if source_digest(path) != source_hash:
+    if sha256_file(path) != source_hash:
         raise ValueError('Saved source changed while annotations were generated')
     target = annotation_path(worker.store, v['id'])
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -120,7 +114,7 @@ def register_saved_annotations(app, store):
         if p.stat().st_size > 16*1024*1024: abort(422)
         try:
             artifact=validate_annotations(json.loads(p.read_text()))
-            if artifact['video_sha256'] != source_digest(v['path']): abort(409)
+            if artifact['video_sha256'] != sha256_file(v['path']): abort(409)
         except (ValueError, TypeError, KeyError): abort(422)
         return jsonify(artifact)
 

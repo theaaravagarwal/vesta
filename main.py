@@ -594,14 +594,7 @@ def _cache_rtsp_stream(rtsp_url: str) -> None:
 
 
 def _dedupe_urls(urls: list[str]) -> list[str]:
-    seen: set[str] = set()
-    deduped: list[str] = []
-    for url in urls:
-        if url in seen:
-            continue
-        seen.add(url)
-        deduped.append(url)
-    return deduped
+    return list(dict.fromkeys(urls))
 
 
 def discover_rtsp_streams(
@@ -1194,15 +1187,9 @@ def is_browser_friendly_video(path: Path) -> bool:
     return False
 
 
-def sha256_file(path: Path, block_size: int = 1024 * 1024) -> str:
-    digest = hashlib.sha256()
+def sha256_file(path: Path) -> str:
     with path.open("rb") as file_obj:
-        while True:
-            chunk = file_obj.read(block_size)
-            if not chunk:
-                break
-            digest.update(chunk)
-    return digest.hexdigest()
+        return hashlib.file_digest(file_obj, "sha256").hexdigest()
 
 
 def format_timestamp(seconds: float) -> str:

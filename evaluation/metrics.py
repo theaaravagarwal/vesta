@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from statistics import fmean
 
 
 def temporal_iou(a, b):
@@ -233,10 +234,8 @@ def score(manifest, predictions, threshold=0.3, ignore_action=False):
         else None,
         "ordinary_reviewed_successful_clips": ordinary_clips,
         "ordinary_reviewed_successful_seconds": ordinary_seconds,
-        "mean_start_error_s": sum(start_errors) / len(start_errors)
-        if start_errors
-        else None,
-        "mean_end_error_s": sum(end_errors) / len(end_errors) if end_errors else None,
+        "mean_start_error_s": fmean(start_errors) if start_errors else None,
+        "mean_end_error_s": fmean(end_errors) if end_errors else None,
         "evaluated_seconds": seconds,
         "evaluated_clips": evaluated,
         "unreviewed_clips": unreviewed,
@@ -251,6 +250,6 @@ def score(manifest, predictions, threshold=0.3, ignore_action=False):
         result["processing"] = {
             "clips_with_elapsed_s": len(elapsed_values),
             "elapsed_s_total": sum(elapsed_values),
-            "elapsed_s_mean": sum(elapsed_values) / len(elapsed_values),
+            "elapsed_s_mean": fmean(elapsed_values),
         }
     return result

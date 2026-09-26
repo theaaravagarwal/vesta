@@ -84,10 +84,8 @@ def build_annotation(trace: Path, video: Path, run_id: str, duration_s: float, *
     if expected_start is not None or expected_end is not None:
         if not (_num(expected_start) and _num(expected_end) and 0<=expected_start<=expected_end<=duration_s): raise AnnotationError("invalid expected bounds")
         events.append({"id":"expected-1","t":float(expected_start),"end_t":float(expected_end),"track_id":None,"label":"Expected boundary crossing","kind":"expected","reason":"operator-reviewed marker"})
-    digest=hashlib.sha256();
-    with video.open("rb") as f:
-        for chunk in iter(lambda:f.read(1024*1024),b""): digest.update(chunk)
-    result={"schema_version":1,"video_sha256":digest.hexdigest(),"run_id":run_id,"duration_s":float(duration_s),"frames":frames,"events":events,"geometry":geometry}
+    with video.open("rb") as f: video_sha256=hashlib.file_digest(f,"sha256").hexdigest()
+    result={"schema_version":1,"video_sha256":video_sha256,"run_id":run_id,"duration_s":float(duration_s),"frames":frames,"events":events,"geometry":geometry}
     encoded=json.dumps(result,separators=(",",":"),ensure_ascii=False).encode()
     if len(encoded)>ARTIFACT_LIMIT: raise AnnotationError("artifact exceeds 16 MiB")
     return result

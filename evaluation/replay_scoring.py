@@ -551,8 +551,6 @@ def make_degraded_asset(source: Path, destination: Path, degradation: str, *, se
 
 def verify_degraded_asset(source: Path, destination: Path, degradation: str, *, seed: int = 20, duration_s: float | None = None) -> dict[str, Any]:
     """Return decoded count and PTS evidence; callers decide their fixture thresholds."""
-    def probe(path: Path) -> list[float]:
-        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "frame=best_effort_timestamp_time", "-of", "csv=p=0", str(path)], check=True, capture_output=True, text=True).stdout
-        return [float(line.split(",")[0]) for line in out.splitlines() if line.strip()]
+    from behavior.replay_source import probe_frame_timestamps as probe  # local: behavior imports this module
     source_pts, output_pts = probe(Path(source)), probe(Path(destination))
     return {"source_decoded_frames": len(source_pts), "output_decoded_frames": len(output_pts), "source_timestamps": source_pts, "output_timestamps": output_pts, "degradation": degradation, "seed": seed, "duration_s": duration_s}

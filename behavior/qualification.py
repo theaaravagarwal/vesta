@@ -8,7 +8,9 @@ import math
 from pathlib import Path
 from typing import Any
 
-from evaluation.replay_scoring import canonical_json
+from evaluation.replay_scoring import _nonempty_sha256, _qualification_execution_valid, canonical_json
+
+from .replay_source import sha256_file
 
 
 REPORT_NAME = "qualification-report.json"
@@ -38,37 +40,12 @@ CODE_FILES = (
 
 
 def _sha256(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    return sha256_file(path) if path.is_file() else None
 
 
 def current_code_binding(root: Path | None = None) -> dict[str, str | None]:
     project = Path(root or Path(__file__).resolve().parents[1])
     return {relative: _sha256(project / relative) for relative in CODE_FILES}
-
-
-def _sha256_value(value: Any) -> bool:
-    return isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdefABCDEF" for char in value)
-
-
-def _execution_bound(execution: Any, run: Any) -> bool:
-    if not isinstance(execution, dict) or execution.get("real_detector") is not True or execution.get("injected_tracker") is not False or execution.get("phase") != "held_out":
-        return False
-    actual, frozen = execution.get("actual"), execution.get("frozen")
-    if not isinstance(actual, dict) or not isinstance(frozen, dict):
-        return False
-    if not all(_sha256_value(actual.get(key)) and _sha256_value(frozen.get(key)) and actual[key].lower() == frozen[key].lower()
-               for key in ("model_sha256", "config_sha256")):
-        return False
-    reservation = run.get("reservation") if isinstance(run, dict) else None
-    digest = execution.get("ledger_reservation_sha256")
-    return (isinstance(reservation, dict) and reservation.get("phase") == "held_out" and _sha256_value(digest)
-            and digest.lower() == hashlib.sha256(canonical_json(reservation)).hexdigest())
 
 
 def current_detector_binding(model_path: Any, detector_config: Any) -> dict[str, Any] | None:
@@ -105,8 +82,7 @@ def _empty(status: str, reason: str, binding: dict[str, str | None]) -> dict[str
     }
 
 
-def _historical(status: str, reason: str, qualification: dict[str, Any], binding: dict[str, Any]) -> dict[str, Any]:
-    """Keep measured historical metrics visible when currentness is unknown."""
+def _views(qualification: dict[str, Any]) -> list[dict[str, Any]]:
     views = []
     raw_views = qualification.get("views")
     if isinstance(raw_views, dict):
@@ -118,12 +94,20 @@ def _historical(status: str, reason: str, qualification: dict[str, Any], binding
                           "recall": row.get("recall"), "recall_wilson_95": _wilson(matches, expected),
                           "ordinary_valid_hours": row.get("ordinary_valid_hours"),
                           "ordinary_unmatched_false_alerts_per_valid_hour": row.get("ordinary_unmatched_false_alerts_per_valid_hour")})
+    return views
+
+
+def _global(qualification: dict[str, Any]) -> dict[str, Any]:
     matches, expected = qualification.get("matched_crossings"), qualification.get("expected_crossings")
-    return {"status": status, "reason": reason, "qualification": qualification, "views": views,
-            "global": {"expected_crossings": expected, "matched_crossings": matches, "recall": qualification.get("global_recall"),
-                       "recall_wilson_95": _wilson(matches, expected),
-                       "latency_failures": len(qualification.get("unknown_latency", [])) + len(qualification.get("late_latency", []))},
-            "binding": binding, "can_recommend_hands_on": False,
+    return {"expected_crossings": expected, "matched_crossings": matches, "recall": qualification.get("global_recall"),
+            "recall_wilson_95": _wilson(matches, expected),
+            "latency_failures": len(qualification.get("unknown_latency", [])) + len(qualification.get("late_latency", []))}
+
+
+def _historical(status: str, reason: str, qualification: dict[str, Any], binding: dict[str, Any]) -> dict[str, Any]:
+    """Keep measured historical metrics visible when currentness is unknown."""
+    return {"status": status, "reason": reason, "qualification": qualification, "views": _views(qualification),
+            "global": _global(qualification), "binding": binding, "can_recommend_hands_on": False,
             "caveat": "Recall intervals describe this reviewed sample only; correlated scenes do not support a population-performance claim."}
 
 
@@ -156,10 +140,10 @@ def qualification_report(runtime: Path, *, project_root: Path | None = None,
     gates = qualification.get("gates")
     if not isinstance(gates, dict) or any(gates.get(name) is not True and gates.get(name) is not False for name in REQUIRED_GATES):
         return _empty("incomplete", "The report is missing required public-qualification gates.", binding)
-    if not _execution_bound(execution, artifact.get("run")):
+    if not _qualification_execution_valid(execution, artifact.get("run")):
         return _historical("incomplete", "Real-detector model/config binding is missing or does not match its frozen record.", qualification,
                            {"current_code_sha256": binding, "current": False})
-    if not isinstance(current_detector, dict) or any(not _sha256_value(current_detector.get(key)) for key in ("model_sha256", "config_sha256")):
+    if not isinstance(current_detector, dict) or any(not _nonempty_sha256(current_detector.get(key)) for key in ("model_sha256", "config_sha256")):
         return _historical("incomplete", "Current detector version is unverified; historical results cannot recommend hands-on use.", qualification,
                            {"current_code_sha256": binding, "current": False})
     if not isinstance(reported_code, dict) or any(reported_code.get(name) != digest for name, digest in binding.items()):
@@ -174,32 +158,13 @@ def qualification_report(runtime: Path, *, project_root: Path | None = None,
         return _historical("incomplete", "The report has missing or invalid qualification evidence.", qualification,
                            {"current_code_sha256": binding, "reported_code_sha256": reported_code, "current": True,
                             "model_sha256": current_detector["model_sha256"], "config_sha256": current_detector["config_sha256"]})
-    views = []
-    raw_views = qualification.get("views")
-    if isinstance(raw_views, dict):
-        for view_id, row in sorted(raw_views.items()):
-            if not isinstance(row, dict):
-                continue
-            matches, expected = row.get("matched_crossings"), row.get("expected_crossings")
-            views.append({
-                "view_id": str(view_id),
-                "expected_crossings": expected,
-                "matched_crossings": matches,
-                "recall": row.get("recall"),
-                "recall_wilson_95": _wilson(matches, expected),
-                "ordinary_valid_hours": row.get("ordinary_valid_hours"),
-                "ordinary_unmatched_false_alerts_per_valid_hour": row.get("ordinary_unmatched_false_alerts_per_valid_hour"),
-            })
-    matches, expected = qualification.get("matched_crossings"), qualification.get("expected_crossings")
     passed = not failed_gates
     return {
         "status": "passed" if passed else "failed",
         "reason": "Public qualification passed." if passed else "Public qualification did not meet every acceptance gate.",
         "qualification": qualification,
-        "views": views,
-        "global": {"expected_crossings": expected, "matched_crossings": matches, "recall": qualification.get("global_recall"),
-                   "recall_wilson_95": _wilson(matches, expected),
-                   "latency_failures": len(qualification.get("unknown_latency", [])) + len(qualification.get("late_latency", []))},
+        "views": _views(qualification),
+        "global": _global(qualification),
         "binding": {"current_code_sha256": binding, "reported_code_sha256": reported_code, "current": True,
                     "model_sha256": current_detector["model_sha256"], "config_sha256": current_detector["config_sha256"]},
         "can_recommend_hands_on": passed,

@@ -74,6 +74,40 @@ def _json(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
+
+_H264_ARGS = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"]
+
+def _homography(source, target, max_side: float, nfeatures: int):
+    """ORB/RANSAC homography from source to target, computed at a bounded
+    working size and rescaled to the full images.  Returns
+    (matrix, inliers, good_matches) or (None, reason, None)."""
+    import cv2
+    import numpy as np
+
+    def shrink(image):
+        height, width = image.shape[:2]
+        scale = min(1.0, max_side / max(height, width))
+        return (cv2.resize(image, (round(width * scale), round(height * scale))) if scale < 1 else image), scale
+    source_small, source_scale = shrink(source)
+    target_small, target_scale = shrink(target)
+    orb = cv2.ORB_create(nfeatures=nfeatures)
+    key_a, desc_a = orb.detectAndCompute(source_small, None)
+    key_b, desc_b = orb.detectAndCompute(target_small, None)
+    if desc_a is None or desc_b is None or len(key_a) < 12 or len(key_b) < 12:
+        return None, "features", None
+    pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(desc_a, desc_b, k=2)
+    good = [first for first, second in pairs if first.distance < 0.72 * second.distance]
+    if len(good) < 12:
+        return None, "matches", None
+    source_points = np.float32([key_a[item.queryIdx].pt for item in good]).reshape(-1, 1, 2)
+    target_points = np.float32([key_b[item.trainIdx].pt for item in good]).reshape(-1, 1, 2)
+    matrix, mask = cv2.findHomography(source_points, target_points, cv2.RANSAC, 3.0)
+    inliers = int(mask.sum()) if mask is not None else 0
+    if matrix is None or inliers < 8 or inliers / len(good) < 0.45:
+        return None, "alignment", None
+    matrix = np.diag([1.0 / target_scale, 1.0 / target_scale, 1.0]) @ matrix @ np.diag([source_scale, source_scale, 1.0])
+    return matrix, inliers, good
+
 class Store:
     def __init__(self, root: Path, *, recover_jobs: bool = True):
         self.root = Path(root).resolve()
@@ -288,9 +322,7 @@ class Store:
         registration = self.one("SELECT preview_id,state,summary,revision_id,created_at,updated_at FROM boundary_registration_requests WHERE camera_id=?", (camera_id,))
         if status:
             try:
-                heartbeat_stale = (datetime.now(timezone.utc) - datetime.fromisoformat(
-                    status["last_heartbeat_at"].replace("Z", "+00:00")
-                )).total_seconds() > 15
+                heartbeat_stale = (datetime.now(timezone.utc) - datetime.fromisoformat(status["last_heartbeat_at"])).total_seconds() > 15
             except (AttributeError, ValueError):
                 heartbeat_stale = True
             collector = {"state": status["state"], "session_id": status["session_id"], "epoch": status["epoch"],
@@ -471,30 +503,11 @@ class Store:
         if source is None or target is None:
             raise ValueError("registration images are unreadable")
         # Keep the one-off task bounded on high-resolution cameras.
-        def shrink(image):
-            height, width = image.shape[:2]
-            scale = min(1.0, 1600.0 / max(height, width))
-            return cv2.resize(image, (round(width * scale), round(height * scale))) if scale < 1 else image, scale
-        source_small, source_scale = shrink(source)
-        target_small, target_scale = shrink(target)
-        orb = cv2.ORB_create(nfeatures=1200)
-        key_a, desc_a = orb.detectAndCompute(source_small, None)
-        key_b, desc_b = orb.detectAndCompute(target_small, None)
-        if desc_a is None or desc_b is None or len(key_a) < 12 or len(key_b) < 12:
-            raise ValueError("registration needs more stable visual features")
-        pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(desc_a, desc_b, k=2)
-        good = [first for first, second in pairs if first.distance < 0.72 * second.distance]
-        if len(good) < 12:
-            raise ValueError("registration has too few reliable feature matches")
-        source_points = np.float32([key_a[item.queryIdx].pt for item in good]).reshape(-1, 1, 2)
-        target_points = np.float32([key_b[item.trainIdx].pt for item in good]).reshape(-1, 1, 2)
-        homography_small, mask = cv2.findHomography(source_points, target_points, cv2.RANSAC, 3.0)
-        inliers = int(mask.sum()) if mask is not None else 0
-        if homography_small is None or inliers < 8 or inliers / len(good) < 0.45:
-            raise ValueError("registration could not establish a reliable geometric alignment")
-        source_to_small = np.diag([source_scale, source_scale, 1.0])
-        small_to_target = np.diag([1.0 / target_scale, 1.0 / target_scale, 1.0])
-        homography = small_to_target @ homography_small @ source_to_small
+        homography, inliers, good = _homography(source, target, 1600.0, 1200)
+        if homography is None:
+            raise ValueError({"features": "registration needs more stable visual features",
+                              "matches": "registration has too few reliable feature matches",
+                              "alignment": "registration could not establish a reliable geometric alignment"}[inliers])
         height, width = source.shape[:2]
         target_height, target_width = target.shape[:2]
         transformed = []
@@ -537,30 +550,13 @@ class Store:
         target = cv2.imdecode(np.frombuffer(frame, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
         if source is None or target is None:
             return None, "reference comparison image is unreadable"
-        def shrink(image):
-            height, width = image.shape[:2]
-            scale = min(1.0, 1280.0 / max(height, width))
-            return (cv2.resize(image, (round(width * scale), round(height * scale))) if scale < 1 else image), scale
-        source_small, source_scale = shrink(source)
-        target_small, target_scale = shrink(target)
-        orb = cv2.ORB_create(nfeatures=900)
-        key_a, desc_a = orb.detectAndCompute(source_small, None)
-        key_b, desc_b = orb.detectAndCompute(target_small, None)
-        if desc_a is None or desc_b is None or len(key_a) < 12 or len(key_b) < 12:
-            return None, "reference comparison needs more stable features"
-        pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(desc_a, desc_b, k=2)
-        good = [first for first, second in pairs if first.distance < 0.72 * second.distance]
-        if len(good) < 12:
-            return None, "reference comparison has too few reliable matches"
-        source_points = np.float32([key_a[item.queryIdx].pt for item in good]).reshape(-1, 1, 2)
-        target_points = np.float32([key_b[item.trainIdx].pt for item in good]).reshape(-1, 1, 2)
-        matrix, mask = cv2.findHomography(source_points, target_points, cv2.RANSAC, 3.0)
-        inliers = int(mask.sum()) if mask is not None else 0
-        if matrix is None or inliers < 8 or inliers / len(good) < 0.45:
-            return None, "reference comparison could not establish alignment"
+        matrix, inliers, good = _homography(source, target, 1280.0, 900)
+        if matrix is None:
+            return None, {"features": "reference comparison needs more stable features",
+                          "matches": "reference comparison has too few reliable matches",
+                          "alignment": "reference comparison could not establish alignment"}[inliers]
         source_height, source_width = source.shape[:2]
         target_height, target_width = target.shape[:2]
-        matrix = np.diag([1.0 / target_scale, 1.0 / target_scale, 1.0]) @ matrix @ np.diag([source_scale, source_scale, 1.0])
         corners = np.float32([[[0, 0]], [[source_width, 0]], [[source_width, source_height]], [[0, source_height]]])
         mapped = cv2.perspectiveTransform(corners, matrix).reshape(4, 2)
         target_corners = np.array([[0, 0], [target_width, 0], [target_width, target_height], [0, target_height]], dtype=np.float32)
@@ -926,14 +922,11 @@ class Store:
             "SELECT p.*,e.review_status FROM boundary_event_provenance p JOIN events e ON e.id=p.event_id "
             "WHERE p.session_id=? ORDER BY p.source_observed_at_s", (session_id,)
         )
-        staged = [{"id": item["id"], "line_id": item["line_id"], "start_s": item["start_s"],
-                   "end_s": item["end_s"], "direction": item["direction"],
-                   "source_observed_at_s": item["source_observed_at_s"]} for item in expected]
         expected_crossings = [{"id": item["id"], "line_id": item["line_id"], "start_s": item["start_s"],
                                "end_s": item["end_s"], "direction": item["direction"],
                                "source_observed_at_s": item["source_observed_at_s"]} for item in expected]
         try:
-            session_epoch_s = datetime.fromisoformat(row["started_at"].replace("Z", "+00:00")).timestamp()
+            session_epoch_s = datetime.fromisoformat(row["started_at"]).timestamp()
         except (AttributeError, ValueError):
             session_epoch_s = 0.0
         alerts = []
@@ -965,11 +958,11 @@ class Store:
                 "frozen_at": row["frozen_at"], "started_at": row["started_at"],
                 "ended_at": row["ended_at"], "state": row["state"], "epoch": row["epoch"],
                 "view_revision_id": row["view_revision_id"], "expected_crossings": expected_crossings,
-                "staged_crossings": staged, "ordinary_intervals": [dict(item) for item in ordinary],
+                "staged_crossings": expected_crossings, "ordinary_intervals": [dict(item) for item in ordinary],
                 "segments": [{"id": item["id"], "start_s": item["start_s"], "end_s": item["end_s"],
                               "video_id": item["video_id"], "video_url": f"/api/videos/{item['video_id']}"} for item in segments], "alerts": alerts,
                 "gaps": json.loads(row["gaps"] or "[]"), "ordinary_exposure_s": exposure if ordinary and merged else None,
-                "split": row["split"], "frozen_provenance": json.loads(row["frozen_provenance"] or "{}")}
+                "frozen_provenance": json.loads(row["frozen_provenance"] or "{}")}
 
     def boundary_sessions(self, camera_id: str) -> list[dict[str, Any]]:
         validate_camera_id(camera_id)
@@ -1059,7 +1052,7 @@ class Store:
         age_s = None
         if receipt:
             try:
-                age_s = max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(receipt.replace("Z", "+00:00"))).total_seconds())
+                age_s = max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(receipt)).total_seconds())
             except ValueError:
                 receipt = None
         health = "active" if receipt and age_s is not None and age_s <= stale_after_s else "stale"
@@ -1246,43 +1239,16 @@ class TemporalAnalyzer:
         return events
 
     def metadata(self, path: Path) -> float:
-        p = subprocess.run(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-show_entries",
-                "format=duration",
-                "-of",
-                "default=nw=1:nk=1",
-                str(path),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+                           capture_output=True, text=True, check=True)
         return float(p.stdout.strip())
 
     def frames(self, path: Path, out: Path, start: float, end: float) -> list[Path]:
         out.mkdir(parents=True, exist_ok=True)
         # timestamps are encoded in filenames and generated chronologically.
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-ss",
-                str(start),
-                "-to",
-                str(end),
-                "-i",
-                str(path),
-                "-vf",
-                f"fps={SAMPLE_FPS},scale='min(768,iw)':-2",
-                str(out / "%06d.jpg"),
-            ],
-            capture_output=True,
-            check=True,
-        )
+        subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", str(path),
+                        "-vf", f"fps={SAMPLE_FPS},scale='min(768,iw)':-2", str(out / "%06d.jpg")],
+                       capture_output=True, check=True)
         return sorted(out.glob("*.jpg"))
 
     def track_video(self, path: Path, out: Path, duration: float) -> list[dict]:
@@ -1674,33 +1640,8 @@ class BehaviorWorker:
         if path != normalized:
             try:
                 temporary = self.store.media / f"{v['id']}.normalizing.mp4"
-                subprocess.run(
-                    [
-                        "ffmpeg",
-                        "-y",
-                        "-i",
-                        str(path),
-                        "-map",
-                        "0:v:0?",
-                        "-map",
-                        "0:a?",
-                        "-vf",
-                        "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                        "-c:v",
-                        "libx264",
-                        "-crf",
-                        "23",
-                        "-pix_fmt",
-                        "yuv420p",
-                        "-c:a",
-                        "aac",
-                        "-movflags",
-                        "+faststart",
-                        str(temporary),
-                    ],
-                    capture_output=True,
-                    check=True,
-                )
+                subprocess.run(["ffmpeg", "-y", "-i", str(path), "-map", "0:v:0?", "-map", "0:a?", *_H264_ARGS, str(temporary)],
+                               capture_output=True, check=True)
                 if not temporary.is_file() or not temporary.stat().st_size:
                     raise RuntimeError("normalization produced no media")
                 temporary.replace(normalized)
@@ -1866,33 +1807,8 @@ class BehaviorWorker:
         # H.264 compressed 5 sec context, bounded at source limits.
         start = max(0, e["start_s"] - 2.5)
         end = min(float(v["duration_s"]), e["end_s"] + 2.5)
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-ss",
-                str(start),
-                "-to",
-                str(end),
-                "-i",
-                v["path"],
-                "-vf",
-                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                "-c:v",
-                "libx264",
-                "-crf",
-                "23",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-movflags",
-                "+faststart",
-                str(clip),
-            ],
-            capture_output=True,
-            check=True,
-        )
+        subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", v["path"], *_H264_ARGS, str(clip)],
+                       capture_output=True, check=True)
         self.store.run(
             "INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
@@ -2419,7 +2335,7 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
         tz = request.form.get("timezone") or None
         if captured:
             try:
-                d = datetime.fromisoformat(captured.replace("Z", "+00:00"))
+                d = datetime.fromisoformat(captured)
                 if d.tzinfo is None:
                     raise ValueError()
                 captured = d.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -2443,20 +2359,8 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
             return json_error(f"invalid video: {e}")
         # representative frame with no user controlled command string
         frame = store.frames / f"{vid}.jpg"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-ss",
-                str(min(duration / 2, 2)),
-                "-i",
-                str(path),
-                "-frames:v",
-                "1",
-                str(frame),
-            ],
-            capture_output=True,
-        )
+        subprocess.run(["ffmpeg", "-y", "-ss", str(min(duration / 2, 2)), "-i", str(path), "-frames:v", "1", str(frame)],
+                       capture_output=True)
         now = utcnow()
         jid = uuid.uuid4().hex
         store.run(

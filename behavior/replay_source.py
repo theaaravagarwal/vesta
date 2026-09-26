@@ -28,12 +28,28 @@ def validate_replay_asset_id(value: object) -> str:
     return value
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def sha256_file(path: Path) -> str:
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def ffprobe_json(path: Path, entries: str, *, timeout: float | None = 30, executable: str = "ffprobe") -> dict[str, Any]:
+    """Parsed ``ffprobe -show_entries`` output for the first video stream; raises on failure."""
+    completed = subprocess.run(
+        [executable, "-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "json", str(path)],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout,
+    )
+    return json.loads(completed.stdout)
+
+
+def probe_frame_timestamps(path: Path, *, timeout: float | None = None) -> list[float]:
+    """Decoded best-effort PTS of every frame in the first video stream; raises on failure."""
+    completed = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "frame=best_effort_timestamp_time",
+         "-of", "csv=p=0", str(path)],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout,
+    )
+    return [float(line.strip().split(",")[0]) for line in completed.stdout.splitlines() if line.strip()]
 
 
 def _inside(root: Path, path: Path) -> bool:
@@ -60,13 +76,8 @@ def probe_replay_file(path: Path) -> dict[str, Any]:
     path = Path(path)
     data: dict[str, Any] = {}
     try:
-        completed = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-             "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration",
-             "-of", "json", str(path)],
-            check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10,
-        )
-        streams = json.loads(completed.stdout).get("streams", [])
+        streams = ffprobe_json(path, "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration",
+                               timeout=10).get("streams", [])
         stream = streams[0] if streams else {}
         average, nominal = _rate(stream.get("avg_frame_rate")), _rate(stream.get("r_frame_rate"))
         if average:
@@ -74,12 +85,7 @@ def probe_replay_file(path: Path) -> dict[str, Any]:
             # fallback. Stream header rates alone do not prove CFR.
             timing_mode = "pts"
             if nominal and abs(average - nominal) <= 0.001:
-                audit = subprocess.run(
-                    ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                     "frame=best_effort_timestamp_time", "-of", "csv=p=0", str(path)],
-                    check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=30,
-                )
-                timestamps = [float(line.strip().split(",")[0]) for line in audit.stdout.splitlines() if line.strip()]
+                timestamps = probe_frame_timestamps(path, timeout=30)
                 expected_step = 1.0 / average
                 # A bounded tolerance covers timebase rounding but still
                 # rejects variable cadence, repeated PTS, and gaps.
@@ -141,7 +147,7 @@ class ReplayRegistry:
         resolved = self._validated_path(path)
         metadata = probe_replay_file(resolved)
         stat = resolved.stat()
-        record = {"id": asset_id, "name": resolved.name, "sha256": _sha256(resolved),
+        record = {"id": asset_id, "name": resolved.name, "sha256": sha256_file(resolved),
                   "size_bytes": stat.st_size, **metadata}
         self.store.replay_asset_register(record, resolved)
         return self.asset(asset_id) or record
@@ -158,7 +164,7 @@ class ReplayRegistry:
         if not row:
             raise ValueError("replay asset is not registered")
         path = self._validated_path(Path(row["path"]))
-        if path.stat().st_size != row["size_bytes"] or _sha256(path) != row["sha256"]:
+        if path.stat().st_size != row["size_bytes"] or sha256_file(path) != row["sha256"]:
             raise ValueError("replay asset changed after registration")
         return path, self.store.replay_asset(asset_id) or {}
 

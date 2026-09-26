@@ -18,7 +18,6 @@ import argparse
 import copy
 import hashlib
 import json
-import math
 import os
 import random
 import re
@@ -36,9 +35,10 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .replay_scoring import (
-    canonical_json, degradation_command, freeze_input_sha256, make_degraded_asset, match_crossings,
-    score_replay,
+    CONTEXT_FIELDS, _finite, canonical_json, degradation_command, freeze_input_sha256, make_degraded_asset,
+    match_crossings, score_replay,
 )
+from behavior.replay_source import sha256_file
 from .qualification_ledger import PHASE_BUDGET_S, QualificationLedger, QualificationLedgerError
 
 
@@ -52,7 +52,6 @@ MAX_DEV_TUNING_VARIANTS = 4
 BROWSER_ACK_DRAIN_GRACE_S = 15
 CAPACITY_CAMERA_COUNTS = (1, 2, 4)
 MAX_DIAGNOSTIC_TRACE_BYTES = 16 * 1024 * 1024
-CONTEXT_FIELDS = ("source_id", "view_id", "camera_id", "session_id", "line_id")
 
 
 class ReplayPlanError(ValueError):
@@ -66,14 +65,6 @@ def _context_binding(clip: dict[str, Any], *, runtime_session_id: str) -> dict[s
     return {**payload, "sha256": hashlib.sha256(canonical_json(payload)).hexdigest()}
 
 
-def _finite(value: Any) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
-
-
 def _validate_imgsz(value: int | None) -> None:
     if value is None:
         return
@@ -81,12 +72,21 @@ def _validate_imgsz(value: int | None) -> None:
         raise ReplayPlanError("imgsz must be an integer from 320 to 1920 divisible by 32")
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def _trace_path(runtime: Path, requested: Path, max_bytes: int | None = None) -> Path:
+    """Resolve an opt-in diagnostic trace strictly inside ``runtime``; ``ValueError`` otherwise."""
+    runtime_root = Path(runtime).resolve()
+    requested = Path(requested)
+    trace_path = (runtime_root / requested if not requested.is_absolute() else requested).resolve()
+    try:
+        trace_path.relative_to(runtime_root)
+    except ValueError as exc:
+        raise ReplayPlanError("diagnostic trace must be inside the isolated runtime") from exc
+    if trace_path == runtime_root:
+        raise ReplayPlanError("diagnostic trace must name a file inside the isolated runtime")
+    if max_bytes is not None and not 1 <= max_bytes <= MAX_DIAGNOSTIC_TRACE_BYTES:
+        raise ReplayPlanError(f"diagnostic trace byte cap must be between 1 and {MAX_DIAGNOSTIC_TRACE_BYTES}")
+    trace_path.parent.mkdir(parents=True, exist_ok=True)
+    return trace_path
 
 
 def _label_payload(plan: dict[str, Any]) -> dict[str, Any]:
@@ -311,7 +311,7 @@ def freeze_provenance(plan: dict[str, Any], *, model: dict[str, Any] | None = No
     root = Path(__file__).resolve().parents[1]
     for relative in ("behavior/__init__.py", "behavior/boundary.py", "behavior/replay_source.py", "behavior/qualification.py", "scripts/boundary_collector.py", "evaluation/replay_benchmark.py", "evaluation/replay_scoring.py", "static/review.js", "static/review.css", "templates/review.html"):
         path = root / relative
-        result["code_sha256"][relative] = _sha256(path) if path.is_file() else None
+        result["code_sha256"][relative] = sha256_file(path) if path.is_file() else None
     try:
         result["git_head"] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -371,25 +371,10 @@ class ReplayRunner:
             raise ReplayPlanError("runtime must be a new directory or an existing isolated replay runtime")
         self.runtime.mkdir(parents=True, exist_ok=True)
         marker.touch(exist_ok=True)
+        if self.diagnostic_trace_max_bytes is not None and self.diagnostic_trace is None:
+            raise ReplayPlanError("diagnostic trace byte cap requires --diagnostic-trace")
         if self.diagnostic_trace is not None:
-            requested_trace = Path(self.diagnostic_trace)
-            runtime_root = self.runtime.resolve()
-            trace_path = (runtime_root / requested_trace if not requested_trace.is_absolute() else requested_trace).resolve()
-            try:
-                trace_path.relative_to(runtime_root)
-            except ValueError as exc:
-                raise ReplayPlanError("diagnostic trace must be inside the isolated runtime") from exc
-            if trace_path == runtime_root:
-                raise ReplayPlanError("diagnostic trace must name a file inside the isolated runtime")
-            trace_path.parent.mkdir(parents=True, exist_ok=True)
-            self.diagnostic_trace = trace_path
-        if self.diagnostic_trace_max_bytes is not None:
-            if self.diagnostic_trace is None:
-                raise ReplayPlanError("diagnostic trace byte cap requires --diagnostic-trace")
-            if not 1 <= self.diagnostic_trace_max_bytes <= MAX_DIAGNOSTIC_TRACE_BYTES:
-                raise ReplayPlanError(
-                    f"diagnostic trace byte cap must be between 1 and {MAX_DIAGNOSTIC_TRACE_BYTES}"
-                )
+            self.diagnostic_trace = _trace_path(self.runtime, self.diagnostic_trace, self.diagnostic_trace_max_bytes)
         _validate_imgsz(self.imgsz)
         self.collector_script = Path(self.collector_script or Path(__file__).resolve().parents[1] / "scripts" / "boundary_collector.py")
         self._collector: subprocess.Popen[str] | None = None
@@ -491,9 +476,9 @@ class ReplayRunner:
                            if item.is_file() and item != destination)
         if staged_bytes + source_size > MAX_DATASET_BYTES:
             raise ReplayPlanError("registered replay assets exceed the 5 GiB staging bound")
-        if not destination.exists() or _sha256(destination) != asset["sha256"]:
+        if not destination.exists() or sha256_file(destination) != asset["sha256"]:
             shutil.copyfile(source, destination)
-        if _sha256(destination) != asset["sha256"]:
+        if sha256_file(destination) != asset["sha256"]:
             raise ReplayPlanError(f"replay asset checksum mismatch: {asset['id']}")
         command = [sys.executable, str(self.collector_script), "replay-register", "--runtime", str(self.runtime), "--replay-root", str(replay_root), "--asset-id", asset["id"], "--file", str(destination)]
         completed = subprocess.run(command, capture_output=True, text=True, check=True)
@@ -534,26 +519,12 @@ class ReplayRunner:
         if trace_path is None and diagnostic_trace_max_bytes is not None:
             raise ReplayPlanError("diagnostic trace byte cap requires --diagnostic-trace")
         if trace_path is not None:
-            requested_trace = Path(trace_path)
-            trace_path = (self.runtime.resolve() / requested_trace if not requested_trace.is_absolute()
-                          else requested_trace).resolve()
-            try:
-                trace_path.relative_to(self.runtime.resolve())
-            except ValueError as exc:
-                raise ReplayPlanError("diagnostic trace must be inside the isolated runtime") from exc
-            if trace_path == self.runtime.resolve():
-                raise ReplayPlanError("diagnostic trace must name a file inside the isolated runtime")
-            trace_path.parent.mkdir(parents=True, exist_ok=True)
-            self.diagnostic_trace = trace_path
-            command += ["--diagnostic-trace", str(trace_path)]
             trace_max_bytes = (diagnostic_trace_max_bytes
                                if diagnostic_trace_max_bytes is not None
                                else self.diagnostic_trace_max_bytes)
+            self.diagnostic_trace = _trace_path(self.runtime, trace_path, trace_max_bytes)
+            command += ["--diagnostic-trace", str(self.diagnostic_trace)]
             if trace_max_bytes is not None:
-                if not 1 <= trace_max_bytes <= MAX_DIAGNOSTIC_TRACE_BYTES:
-                    raise ReplayPlanError(
-                        f"diagnostic trace byte cap must be between 1 and {MAX_DIAGNOSTIC_TRACE_BYTES}"
-                    )
                 self.diagnostic_trace_max_bytes = trace_max_bytes
                 command += ["--diagnostic-trace-max-bytes", str(trace_max_bytes)]
         # The sidecar has no command protocol on stdout. Pipes would eventually
@@ -586,7 +557,7 @@ class ReplayRunner:
                     "collector_status": collector_status}
         size = trace_path.stat().st_size
         return {"requested": True, "status": "present" if size else "empty", "path": relative_path,
-                "bytes": size, "sha256": _sha256(trace_path) if size else None,
+                "bytes": size, "sha256": sha256_file(trace_path) if size else None,
                 "max_bytes": max_bytes, "collector_status": collector_status}
 
     def _wait_for_browser_acknowledgements(self, camera_id: str, session_id: str,
@@ -748,7 +719,7 @@ class ReplayRunner:
         _validate_imgsz(effective_imgsz)
         if imgsz is not None:
             self.imgsz = imgsz
-        model_record = ({"basename": Path(model).name, "sha256": _sha256(Path(model))} if model and Path(model).is_file() else None)
+        model_record = ({"basename": Path(model).name, "sha256": sha256_file(Path(model))} if model and Path(model).is_file() else None)
         detector_config = dict(config) if config is not None else {
             "max_cameras": max_cameras, "replay_loop": False,
             "code_sha256": freeze_provenance(self.plan)["code_sha256"]}
@@ -938,7 +909,7 @@ def main(argv: list[str] | None = None) -> int:
                                       "code_sha256": freeze_provenance(plan)["code_sha256"]}
             if args.imgsz is not None:
                 frozen_detector_config["imgsz"] = args.imgsz
-            config = {"model_sha256": _sha256(model_path), "config": frozen_detector_config}
+            config = {"model_sha256": sha256_file(model_path), "config": frozen_detector_config}
             print(json.dumps({"held_out_config_sha256": ledger.freeze_held_out_config(config)}, indent=2))
         finally:
             ledger.close()

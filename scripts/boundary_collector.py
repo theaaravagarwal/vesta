@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from behavior import Store
 from behavior.boundary import BoundaryCollectorService, CameraSecrets
 from behavior.replay_source import ReplayRegistry
+from evaluation.replay_benchmark import _trace_path
 
 
 def main() -> int:
@@ -54,10 +55,8 @@ def main() -> int:
         parser.error("--diagnostic-trace-max-bytes must be positive")
     diagnostic_trace = None
     if args.diagnostic_trace is not None:
-        runtime_root = Path(args.runtime).resolve()
-        diagnostic_trace = (runtime_root / args.diagnostic_trace).resolve() if not args.diagnostic_trace.is_absolute() else args.diagnostic_trace.resolve()
         try:
-            diagnostic_trace.relative_to(runtime_root)
+            diagnostic_trace = _trace_path(args.runtime, args.diagnostic_trace)
         except ValueError:
             parser.error("--diagnostic-trace must be under --runtime")
     # Do not run Store's web-worker crash recovery from this separate process.

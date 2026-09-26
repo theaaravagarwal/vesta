@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 
 from .qualification_ledger import PHASE_BUDGET_S, QualificationLedger, QualificationLedgerError
+from behavior.replay_source import ffprobe_json, sha256_file
 
 
 MEVID_URLS = "https://raw.githubusercontent.com/Kitware/mevid/main/mevid-v1-video-URLS.txt"
@@ -46,14 +47,6 @@ DEV_VIEWS = ("336", "339", "419")
 HELD_OUT_VIEWS = ("639", "420", "330")
 DEV_ONLY_VIEWS = frozenset(("336", "339", "419", "424", "479"))
 TRUSTED_SOURCE_HOSTS = frozenset(("mevadata-public-01.s3.amazonaws.com",))
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def _metadata(url: str) -> dict[str, str] | None:
@@ -160,12 +153,8 @@ def recorded_asset_hashes(root: Path) -> dict[str, str]:
 
 def _probe(path: Path, executable: str = "ffprobe", deadline: float | None = None) -> dict:
     try:
-        result = subprocess.run(
-            [executable, "-v", "error", "-select_streams", "v:0", "-show_entries",
-             "stream=width,height,avg_frame_rate,duration", "-of", "json", str(path)],
-            check=True, capture_output=True, text=True, timeout=min(30, max(.1, deadline - time.monotonic())) if deadline else 30,
-        )
-        stream = (json.loads(result.stdout).get("streams") or [{}])[0]
+        stream = (ffprobe_json(path, "stream=width,height,avg_frame_rate,duration", executable=executable,
+                               timeout=min(30, max(.1, deadline - time.monotonic())) if deadline else 30).get("streams") or [{}])[0]
         return {"width": stream.get("width"), "height": stream.get("height"),
                 "fps": stream.get("avg_frame_rate"), "duration_s": float(stream.get("duration") or 0)}
     except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
@@ -329,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("corpus exceeds cap")
             relative = str(path.relative_to(root))
             prior_hash = prior_hashes.get(relative)
-            digest = sha256(path)
+            digest = sha256_file(path)
             if was_existing and prior_hash and digest != prior_hash:
                 raise ValueError(f"existing asset checksum changed since prior acquisition: {relative}")
             probe = _probe(path, args.ffprobe, deadline=deadline)

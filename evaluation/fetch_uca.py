@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from fractions import Fraction
 import json
 import subprocess
 import urllib.request
@@ -172,9 +173,8 @@ def probe(path: Path) -> tuple[float, float]:
     )
     raw = json.loads(result.stdout)
     duration = float(raw["format"]["duration"])
-    rate = raw["streams"][0].get("avg_frame_rate", "0/1")
-    a, b = rate.split("/")
-    return duration, float(a) / float(b) if float(b) else 0.0
+    rate = Fraction(raw["streams"][0].get("avg_frame_rate", "0/1") or "0/1")
+    return duration, float(rate)
 
 
 def duration_ok(actual: float, expected: float) -> bool:
