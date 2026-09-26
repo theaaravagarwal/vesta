@@ -26,7 +26,7 @@ Key areas:
 - Install or update the environment: `uv sync`
 - Run the app: `./run.sh`
 - Run the focused test suite: `uv run python -m unittest discover -s tests`
-- Run a single test module: `uv run python -m unittest tests.test_behavior`
+- Run a single test module: `uv run python -m unittest discover -s tests -p test_behavior.py`
 - Enable the commit checks once per clone: `git config core.hooksPath .githooks`
 
 The local service normally listens at `http://127.0.0.1:33263`. GPU inference,
