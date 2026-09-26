@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "benchmark": "vesta-replay-meva-g336-clear-dev-v1",
+  "purpose": "Development-only positive replay of a visually audited clear G336 foreground sidewalk crossing away from the central pole. It contains no ordinary negative interval labels and is conditional recognition evidence, not qualification truth; the previously rejected G336 proposal remains separate and unchanged.",
+  "dataset": {
+    "name": "MEVA",
+    "license": "CC-BY-4.0",
+    "max_bytes": 5368709120
+  },
+  "assets": [
+    {
+      "id": "replay_meva_g336_full01",
+      "path": "runs/qualification-20260918/daylight-media/g336-75-100.mp4",
+      "sha256": "76de1382c59fe1f4ddd495320c71e6330a93a10e1dc12e9471773cbe4c4cbc20",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "license": "CC-BY-4.0",
+      "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+      "bytes": 15045096,
+      "checksum_probe": "sha256"
+    }
+  ],
+  "clips": [
+    {
+      "id": "meva-g336-clear-dev-01",
+      "asset_id": "replay_meva_g336_full01",
+      "path": "runs/qualification-20260918/daylight-media/g336-75-100.mp4",
+      "sha256": "76de1382c59fe1f4ddd495320c71e6330a93a10e1dc12e9471773cbe4c4cbc20",
+      "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+      "view_id": "G336",
+      "camera_id": "cam_meva_g336",
+      "session_id": "2018-03-07_school",
+      "line_id": "line_g336_clear01",
+      "line_label": "finite foreground sidewalk cross-section away from central pole",
+      "line_start": [
+        0.4,
+        0.55
+      ],
+      "line_end": [
+        0.4,
+        0.75
+      ],
+      "line_direction": "a_to_b",
+      "split": "development",
+      "label_status": "reviewed",
+      "label_notes": "Independent visual audit before detector output using the actual 1920x1080, 30 fps, 25.0 s crop of source 75..100 s. The finite vertical segment is x=0.40, y=0.55..0.75, away from the central pole. At approximately source 80 s (fine frame 006), the foreground pedestrian footpoint is about (860,692), normalized (0.448,0.641), clearly right of x=0.40. At approximately source 82 s (fine frame 016), it is about (710,700), normalized (0.370,0.648), clearly left of x=0.40. Both points are inside the finite y extent and the line crossing is unobstructed. The direction is right-to-left, encoded as a_to_b for this line orientation. The event is conservatively bounded to source 80..83 s; no frame-exact crossing PTS is asserted. This is an agent-curated development label, not human-reviewed or publisher-labeled truth.",
+      "uncertainty": [],
+      "duration_s": 25.0,
+      "source_start_s": 75.0,
+      "source_end_s": 100.0,
+      "source_crop_s": [
+        75.0,
+        100.0
+      ],
+      "clip_relative_time_s": [
+        0.0,
+        25.0
+      ],
+      "source_time_origin_s": 75.0,
+      "ordinary_intervals": [],
+      "gaps": [],
+      "events": [
+        {
+          "id": "g336-clear-sidewalk-crossing-01",
+          "crossing_episode_id": "g336-clear-sidewalk-source-080-083-01",
+          "action": "boundary_crossing",
+          "line_id": "line_g336_clear01",
+          "camera_id": "cam_meva_g336",
+          "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+          "view_id": "G336",
+          "session_id": "2018-03-07_school",
+          "direction": "a_to_b",
+          "start_s": 5.0,
+          "end_s": 8.0,
+          "uncertainty": "Conservative 80..83 source-second bound from fine visual sampling; no frame-exact PTS is asserted."
+        }
+      ],
+      "label_provenance": "agent_visual_audit"
+    }
+  ],
+  "labels_sha256": "d19969cdbf87c3ee2ec0374185d26169bef2f6c7fe67f3476921c9362a521395",
+  "labels_frozen": true,
+  "frozen_at": "2026-09-20T05:01:40.639373Z"
+}

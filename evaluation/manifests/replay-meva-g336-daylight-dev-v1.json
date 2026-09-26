@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "benchmark": "vesta-replay-meva-g336-daylight-dev-v1",
+  "purpose": "Development-only replay of a fixed daylight outdoor MEVA view. The one crossing is an independent pre-inference visual-audit label, not publisher or human-reviewed truth, and this positive-only clip claims no ordinary negative exposure.",
+  "dataset": {
+    "name": "MEVA",
+    "license": "CC-BY-4.0",
+    "max_bytes": 5368709120
+  },
+  "assets": [
+    {
+      "id": "replay_meva_g336_sidewalk01",
+      "path": "runs/qualification-20260918/daylight-media/g336-55-75.mp4",
+      "sha256": "cc231afb4a158026cb132800d28da85bfb4d69e61149ebde83f6f80d9a806a46",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "license": "CC-BY-4.0",
+      "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+      "bytes": 14659418,
+      "checksum_probe": "sha256"
+    }
+  ],
+  "clips": [
+    {
+      "id": "meva-g336-sidewalk-dev-01",
+      "asset_id": "replay_meva_g336_sidewalk01",
+      "path": "runs/qualification-20260918/daylight-media/g336-55-75.mp4",
+      "sha256": "cc231afb4a158026cb132800d28da85bfb4d69e61149ebde83f6f80d9a806a46",
+      "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+      "view_id": "G336",
+      "camera_id": "cam_meva_g336",
+      "session_id": "2018-03-07_school",
+      "line_id": "line_g336_walkway01",
+      "line_label": "foreground sidewalk cross-section",
+      "line_start": [
+        0.49,
+        0.5
+      ],
+      "line_end": [
+        0.55,
+        0.5
+      ],
+      "line_direction": "a_to_b",
+      "split": "development",
+      "label_status": "reviewed",
+      "label_notes": "Independent visual audit before any detector run. In 1920x1080 fine frames sampled at 5 fps after source seek, the same foreground pedestrian footpoint is approximately (1006,534) at source about 64.8 s and (1016,545) at about 65.8 s. Both are within x=940.8..1056 for this horizontal segment and change from above to below y=540. The 5 fps sample and seek phase do not establish a frame-exact crossing PTS, so the event is deliberately bounded to source 64..67 s. This is agent-curated development labeling, not human-reviewed or publisher-labeled ground truth.",
+      "uncertainty": [],
+      "duration_s": 20.0,
+      "source_start_s": 55.0,
+      "source_end_s": 75.0,
+      "source_crop_s": [
+        55.0,
+        75.0
+      ],
+      "clip_relative_time_s": [
+        0.0,
+        20.0
+      ],
+      "source_time_origin_s": 55.0,
+      "ordinary_intervals": [],
+      "gaps": [],
+      "events": [
+        {
+          "id": "g336-sidewalk-crossing-audit-01",
+          "crossing_episode_id": "g336-sidewalk-source-064-067-01",
+          "action": "boundary_crossing",
+          "line_id": "line_g336_walkway01",
+          "camera_id": "cam_meva_g336",
+          "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+          "view_id": "G336",
+          "session_id": "2018-03-07_school",
+          "direction": "a_to_b",
+          "start_s": 9.0,
+          "end_s": 12.0,
+          "uncertainty": "Conservative 64..67 source-second bound from 5 fps visual sampling; no frame-exact PTS is asserted."
+        }
+      ],
+      "label_provenance": "agent_visual_audit"
+    }
+  ],
+  "labels_sha256": "cc169edf4bd24627287da3c1ea55f729358b5513ecc472c9f1ac7d8fdcd68627",
+  "labels_frozen": true,
+  "frozen_at": "2026-09-20T04:10:31.903261Z"
+}

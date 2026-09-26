@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "benchmark": "vesta-replay-meva-g336-daylight-dev-contrast-v1",
+  "purpose": "Development-only contrast replay for the fixed daylight outdoor MEVA G336 view. It preserves the separately frozen positive event and adds only a short, independently visually audited ordinary interval. It is not held-out evidence and cannot establish a qualification threshold.",
+  "dataset": {
+    "name": "MEVA",
+    "license": "CC-BY-4.0",
+    "max_bytes": 5368709120
+  },
+  "assets": [
+    {
+      "id": "replay_meva_g336_sidewalk01",
+      "path": "runs/qualification-20260918/daylight-media/g336-55-75.mp4",
+      "sha256": "cc231afb4a158026cb132800d28da85bfb4d69e61149ebde83f6f80d9a806a46",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "license": "CC-BY-4.0",
+      "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+      "bytes": 14659418,
+      "checksum_probe": "sha256"
+    }
+  ],
+  "clips": [
+    {
+      "id": "meva-g336-sidewalk-dev-contrast-01",
+      "asset_id": "replay_meva_g336_sidewalk01",
+      "path": "runs/qualification-20260918/daylight-media/g336-55-75.mp4",
+      "sha256": "cc231afb4a158026cb132800d28da85bfb4d69e61149ebde83f6f80d9a806a46",
+      "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+      "view_id": "G336",
+      "camera_id": "cam_meva_g336",
+      "session_id": "2018-03-07_school",
+      "line_id": "line_g336_walkway01",
+      "line_label": "foreground sidewalk cross-section",
+      "line_start": [
+        0.49,
+        0.5
+      ],
+      "line_end": [
+        0.55,
+        0.5
+      ],
+      "line_direction": "a_to_b",
+      "split": "development",
+      "label_status": "reviewed",
+      "label_notes": "Independent agent visual review before detector output. Every available 5 fps source frame from 55.0 through 61.8 s was inspected for this segment: the foreground pedestrian remains above y=540 and no other footpoint intersects x=940.8..1056, so clip 0..7 (source 55..62) is the only ordinary interval claimed. The transition approach is excluded rather than extrapolated. The existing source 64..67 crossing bound is retained unchanged as clip 9..12. Separate 1 fps inspection from about source 69 through 75 shows that pedestrian continuing below the line and no observed second traversal, but those frames are not ordinary exposure. This is agent-curated development labeling, not human-reviewed or publisher-labeled ground truth.",
+      "uncertainty": [
+        {
+          "start_s": 7.0,
+          "end_s": 9.0,
+          "reason": "Approach to the known crossing was not audited as ordinary exposure."
+        },
+        {
+          "start_s": 12.0,
+          "end_s": 20.0,
+          "reason": "Post-crossing video was not audited as ordinary exposure."
+        }
+      ],
+      "duration_s": 20.0,
+      "source_start_s": 55.0,
+      "source_end_s": 75.0,
+      "source_crop_s": [
+        55.0,
+        75.0
+      ],
+      "clip_relative_time_s": [
+        0.0,
+        20.0
+      ],
+      "source_time_origin_s": 55.0,
+      "ordinary_intervals": [
+        {
+          "start_s": 0.0,
+          "end_s": 7.0,
+          "reason": "Independently inspected source 55..62 seconds at 5 fps; no footpoint crossing of the selected segment observed."
+        }
+      ],
+      "gaps": [],
+      "events": [
+        {
+          "id": "g336-sidewalk-crossing-audit-01",
+          "crossing_episode_id": "g336-sidewalk-source-064-067-01",
+          "action": "boundary_crossing",
+          "line_id": "line_g336_walkway01",
+          "camera_id": "cam_meva_g336",
+          "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+          "view_id": "G336",
+          "session_id": "2018-03-07_school",
+          "direction": "a_to_b",
+          "start_s": 9.0,
+          "end_s": 12.0,
+          "uncertainty": "Conservative 64..67 source-second bound from 5 fps visual sampling; no frame-exact PTS is asserted."
+        }
+      ],
+      "label_provenance": "agent_visual_audit"
+    }
+  ],
+  "labels_sha256": "db8063fa483e3c1432cccdac6d8b87bd18a0057e7e4d8d77c662ea6b67095413",
+  "labels_frozen": true,
+  "frozen_at": "2026-09-20T04:42:13.174313Z"
+}

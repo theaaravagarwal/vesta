@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "artifact_kind": "acquisition_inventory",
+  "benchmark": "vesta-meva-crossing-corpus-v1",
+  "status": "acquired_pending_visual_audit",
+  "acquisition_scope": "development_only",
+  "host_dataset_root": "/home/software/vesta/datasets/meva-crossing-corpus",
+  "source_catalog": "https://raw.githubusercontent.com/Kitware/mevid/main/mevid-v1-video-URLS.txt",
+  "license": "CC-BY-4.0",
+  "license_url": "https://mevadata.org/resources/MEVA-data-license.txt",
+  "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+  "total_assets": 3,
+  "total_bytes": 433788482,
+  "total_duration_s": 900.233333,
+  "labels": {
+    "status": "pending_visual_audit",
+    "crossing_events": "unknown",
+    "ordinary_exposure_s": "unknown",
+    "environment": "unknown",
+    "publisher_annotation_used_for_crossing_truth": false
+  },
+  "visual_audit": {
+    "status": "contact_sheets_generated_pending_independent_inspection",
+    "host_artifact_root": "datasets/meva-crossing-corpus/audit-contact-sheets",
+    "artifacts": ["g336-overview.jpg", "g339-overview.jpg", "g419-overview.jpg"],
+    "motion_artifacts": "g336-motion-*.jpg, g339-motion-*.jpg, g419-motion-*.jpg",
+    "line_geometry": "unset",
+    "event_windows": "unset",
+    "proposals": [
+      {
+        "clip_id": "replay_meva_09ad12511827137d_336_20180307",
+        "status": "rejected_after_coordinate_recheck",
+        "line_id": "line_g336_foreground01",
+        "line_start": [0.62, 0.52],
+        "line_end": [0.62, 0.74],
+        "direction": "b_to_a",
+        "direction_note": "left_to_right in image; signed-distance old-positive to new-negative",
+        "candidate_window_s": [132.0, 138.0],
+        "uncertainty_before_s": [130.0, 132.0],
+        "uncertainty_after_s": [138.0, 140.0],
+        "evidence": "Exact full-frame overlays from source 132, 135, and 138 s show the subject near x=0.60 with occlusion/path curvature; no unambiguous signed side change was verified.",
+        "ordinary_label": "unset",
+        "rejection_reason": "Do not freeze this event or line; proposed segment is not a verified perpendicular crossing boundary."
+      }
+    ]
+  },
+  "assets": [
+    {
+      "id": "replay_meva_09ad12511827137d",
+      "path": "2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "source_id": "2018-03-07.16-55-06.17-00-06.school.G336.r13",
+      "view_id": "G336",
+      "camera_id": "cam_meva_g336",
+      "session_id": "2018-03-07_school",
+      "split": "development",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "sha256": "d34e521aeb7b6a4310b2f3608f7ff315f41e0e443a5da6cd0e7b1fe517219cec",
+      "bytes": 172257596,
+      "probe": {"width": 1920, "height": 1080, "fps": "30/1", "duration_s": 300.233333, "probe_status": "verified_by_host_absolute_ffprobe"},
+      "label_status": "pending_visual_audit"
+    },
+    {
+      "id": "replay_meva_7943cb6bc8eb9422",
+      "path": "2018-03-07.10-55-07.11-00-07.school.G339.r13.avi",
+      "source_id": "2018-03-07.10-55-07.11-00-07.school.G339.r13",
+      "view_id": "G339",
+      "camera_id": "cam_meva_g339",
+      "session_id": "2018-03-07_school",
+      "split": "development",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/11/2018-03-07.10-55-07.11-00-07.school.G339.r13.avi",
+      "sha256": "84a044b214b253f5773ac7432926bb0922fc09ae88fcadc85df4de5d0d373378",
+      "bytes": 175486608,
+      "probe": {"width": 1920, "height": 1080, "fps": "30/1", "duration_s": 300.0, "probe_status": "verified_by_host_absolute_ffprobe"},
+      "label_status": "pending_visual_audit"
+    },
+    {
+      "id": "replay_meva_91ed2bda2f7d9e68",
+      "path": "2018-03-07.10-55-01.11-00-01.school.G419.r13.avi",
+      "source_id": "2018-03-07.10-55-01.11-00-01.school.G419.r13",
+      "view_id": "G419",
+      "camera_id": "cam_meva_g419",
+      "session_id": "2018-03-07_school",
+      "split": "development",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-07/11/2018-03-07.10-55-01.11-00-01.school.G419.r13.avi",
+      "sha256": "b47d7c6e71fe0646493dfbdc18fcbf2fefa5c14269f0ff7d4f16f86a7b313308",
+      "bytes": 86044278,
+      "probe": {"width": 1920, "height": 1072, "fps": "30/1", "duration_s": 300.0, "probe_status": "verified_by_host_absolute_ffprobe"},
+      "label_status": "pending_visual_audit"
+    }
+  ],
+  "notes": "Read-only host inventory verified the three files and checksums. This is a development smoke set, not held-out evidence. No crossing or ordinary labels are asserted; annotation chip/tracklet identifiers are not treated as raw-video PTS labels. The original G479 door crop remains a separate development-only replay asset.",
+  "held_out_selection": {
+    "status": "pending_acquisition_and_visual_audit",
+    "views": ["G639", "G420", "G330"],
+    "reason": "G336 is already acquired in development; G339/G419/G424/G479 remain development-only.",
+    "target": "at least 100 reviewed crossing events total, at least 20 per view, and 3600 seconds ordinary exposure per view, subject to audit"
+  }
+}

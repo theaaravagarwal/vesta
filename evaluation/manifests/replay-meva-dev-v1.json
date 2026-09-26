@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "benchmark": "vesta-replay-meva-dev-v1",
+  "purpose": "Pre-inference exploratory collector replay; labels are visual audit annotations and not publisher or human-reviewed truth.",
+  "dataset": {
+    "name": "MEVA",
+    "license": "CC-BY-4.0",
+    "max_bytes": 5368709120
+  },
+  "assets": [
+    {
+      "id": "replay_meva_door01",
+      "path": "datasets/meva-door-control/hospital-G479-door-286-296.mp4",
+      "sha256": "9907eda1431de30cb3f83b5443f230b3b8fed4c8088c8b1e84167f833d217f21",
+      "source_url": "https://mevadata-public-01.s3.amazonaws.com/drops-123-r13/2018-03-09/10/2018-03-09.10-30-00.10-35-00.hospital.G479.r13.avi",
+      "license": "CC-BY-4.0",
+      "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+      "bytes": 98678,
+      "checksum_probe": "sha256"
+    }
+  ],
+  "clips": [
+    {
+      "id": "meva-door01-dev",
+      "asset_id": "replay_meva_door01",
+      "path": "datasets/meva-door-control/hospital-G479-door-286-296.mp4",
+      "sha256": "9907eda1431de30cb3f83b5443f230b3b8fed4c8088c8b1e84167f833d217f21",
+      "source_id": "MEVA-door-control",
+      "view_id": "door-crop-v1",
+      "camera_id": "cam_replaydoor01",
+      "session_id": "sess_replaydoor01",
+      "line_id": "line_door0001",
+      "line_label": "door boundary",
+      "line_start": [
+        0.63,
+        0.35
+      ],
+      "line_end": [
+        0.63,
+        0.65
+      ],
+      "line_direction": "either",
+      "split": "development",
+      "label_status": "reviewed",
+      "label_notes": "Independent pre-inference visual audit by root and Terra. One apparent left-to-right traversal; this is agent-curated exploratory labeling, not human-reviewed or publisher-labeled ground truth.",
+      "uncertainty": [
+        {
+          "start_s": 0.0,
+          "end_s": 0.4,
+          "reason": "figure position is visually ambiguous"
+        },
+        {
+          "start_s": 2.1,
+          "end_s": 2.5,
+          "reason": "post-crossing boundary is visually ambiguous"
+        }
+      ],
+      "duration_s": 10.0,
+      "source_start_s": 286.0,
+      "source_end_s": 296.0,
+      "source_crop_s": [
+        286.0,
+        296.0
+      ],
+      "clip_relative_time_s": [
+        0.0,
+        10.0
+      ],
+      "source_time_origin_s": 286.0,
+      "ordinary_intervals": [
+        {
+          "start_s": 2.5,
+          "end_s": 10.0,
+          "reason": "ordinary exposure only for this selected boundary"
+        }
+      ],
+      "gaps": [],
+      "events": [
+        {
+          "id": "door-crossing-audit-01",
+          "action": "boundary_crossing",
+          "line_id": "line_door0001",
+          "camera_id": "cam_replaydoor01",
+          "source_id": "MEVA-door-control",
+          "view_id": "door-crop-v1",
+          "session_id": "sess_replaydoor01",
+          "direction": "b_to_a",
+          "start_s": 0.4,
+          "end_s": 2.1,
+          "uncertainty": "visual audit annotation; not human-reviewed truth"
+        }
+      ],
+      "label_provenance": "agent_visual_audit"
+    }
+  ],
+  "labels_sha256": "0b87d7c66b319a12c825144e15da88c2fa3ad316a91645d0b1b6fd509f0ecce5",
+  "labels_frozen": true,
+  "frozen_at": "2026-09-19T00:22:54.069880Z"
+}
