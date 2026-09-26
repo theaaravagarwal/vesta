@@ -3,8 +3,12 @@
 Working notes for the Vesta campus-camera project. These documents separate inspected repository facts from user-reported infrastructure and from future proposals.
 
 - [Project status](project-status.md)
+- [Operations status — 2026-09-25](operations-status-2026-09-25.md)
 - [Roadmap](roadmap.md)
 - [Evaluation and data handling](evaluation-and-data.md)
+- [Public footage qualification contract](qualification-plan.md) — current
+  100-crossing, three-view daylight gate and twelve-hour experiment budget
+- [Qualification system design](qualification-system-design.md)
 - [Supervised pilot plan](pilot-plan.md)
 - [Decisions and provenance](decisions.md)
 - [Compute host notes](compute-host.md) (maintained separately)
@@ -21,6 +25,11 @@ Frigate is a reference for event review, recording retention, and detection work
 - [Inference reliability investigation](inference-reliability.md)
 - [Rejected door-contact validation experiment](door-event-validation.md)
 - [Evaluation tooling](../../evaluation/README.md)
+- [MEVA crossing acquisition plan](../../evaluation/manifests/crossing-meva-selection-v1.json) — pending download and independent visual audit
+- [MEVA annotation audit](meva-annotation-audit.md) — source schema and coverage limitations
+- [MEVA crossing acquisition record](crossing-acquisition.md) — verified development inventory and held-out gaps
+- [Replay benchmark lane](replay-benchmark.md) — isolated collector replay,
+  frozen plans, budgets, and fail-closed scoring
 - [Accepted implementation plan](implementation-plan.md)
 - [Verification results and limitations](verification.md)
 
@@ -29,3 +38,9 @@ Frigate is a reference for event review, recording retention, and detection work
 
 - [Broader dataset survey and Mobius sample test](dataset-survey.md)
 - [Mobius versus distant-surveillance clip diagnosis](clip-diagnosis.md)
+
+- [Crossing diagnostic runs](crossing-diagnostics.md) — measured detector/tracker failures and bounded experiments
+
+- [Public tracking sources](public-tracking-sources.md) — duration, annotation coverage, and access checks
+
+- [Annotated video and fence experiments](annotated-video-and-fences.md): player behavior, approval flow, limits, and evaluation boundaries.

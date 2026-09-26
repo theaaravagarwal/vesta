@@ -18,6 +18,10 @@ ssh -N -L 33263:127.0.0.1:33263 software@100.64.0.7
 # open http://127.0.0.1:33263/review
 ```
 
+On this computer, `./scripts/open-review.sh` starts the SSH tunnel if needed,
+checks that Vesta responds, and opens the review page. It reuses an existing
+working tunnel. The benchmark page is at `http://127.0.0.1:33263/benchmarks`.
+
 To test with your computer's webcam, use **Test with your webcam** in the
 review queue. Choose **Open camera**, **Record**, **Stop**, preview the clip, then
 **Analyze recording**. The camera turns off when recording stops or you choose

@@ -1,5 +1,16 @@
 # Reproducible video evaluation
 
+For the fixed-camera collector replay benchmark, see
+[the replay benchmark lane](../docs/context/replay-benchmark.md). It defines
+the frozen plan schema, isolated collector runner, source-aware crossing match,
+bounded budgets, deterministic degradations, and fail-closed readiness gates.
+
+For qualification, freeze the plan, freeze the held-out model/config, run with
+one shared cycle ledger and a real browser handoff, then write the canonical
+machine-readable report with `replay_benchmark score --output`. Its gates say
+pass, incomplete, or failed; an exploratory or missing-evidence result is not
+an acceptance claim.
+
 Run on the primary compute host; footage stays in ignored `datasets/` and results
 in ignored `runs/`. The public samples are real MEVA footage, not footage from the
 project's camera. Their annotations are deliberately **unreviewed** until a person
@@ -17,6 +28,27 @@ partitions. [Official MEVA download instructions](https://mevadata.org/resources
 and [CC BY 4.0 license](https://mevadata.org/resources/MEVA-data-license.txt).
 Attribution: MEVA, Kitware Inc. and IARPA; Corona et al., *MEVA: A Large-Scale
 Multiview, Multimodal Video Dataset for Activity Detection*, WACV 2021.
+
+The bounded crossing-corpus acquisition plan is tracked in
+[`crossing-meva-selection-v1.json`](manifests/crossing-meva-selection-v1.json).
+The verified development inventory is
+[`crossing-meva-dev-v1.json`](manifests/crossing-meva-dev-v1.json); held-out
+acquisition and all visual labels remain pending. No crossing or ordinary
+labels are frozen.
+On the compute host, stage a small development sample with:
+
+```bash
+python3 evaluation/fetch_crossing_corpus.py \
+  --stage dev --count-per-view 1 --download --contact-sheets \
+  --cycle-ledger runs/qualification-cycle.json \
+  --output datasets/meva-crossing-corpus/crossing-dev-sample.json
+```
+
+The script keeps development and held-out views and source-date groups
+disjoint, enforces the 25 GiB media cap, records checksums and probe metadata,
+and leaves every clip `pending_visual_audit`. It refuses non-allowlisted public
+MEVA URLs; publisher scene/time fields do not establish outdoor or daylight
+conditions. A candidate manifest is not a frozen schema-2 benchmark input.
 
 ## Labeling and scoring
 
@@ -180,3 +212,35 @@ The scorer requires exactly 20 independently staged crossings, accepts at least
 seconds for every match, and requires at least one hour of ordinary exposure
 with at most three ordinary false alerts. Missing, failed, duplicate, and gap
 records stay visible; unknown latency never passes.
+
+
+## Crossing replay diagnostics
+
+For the camera-pipeline benchmark, add `--diagnostic-trace trace.jsonl` to
+`python -m evaluation.replay_benchmark run ...`. The trace stays under the
+isolated runtime; `--diagnostic-trace-max-bytes` defaults to 16 MiB. It records
+pre-tracker detections, tracked observations, and line decisions, including empty
+frames. Check trace lifecycle/dropped-record metrics before interpreting absence.
+`--imgsz 1280` is an explicit, provenance-recorded experiment; omitting it retains
+the existing model default. Larger input did not recover the current obstructed
+case and is not promoted. See [measured results](../docs/context/crossing-diagnostics.md).
+
+
+## Publisher-track review candidates
+
+MOT17 tracks can propose crossing intervals independently of the real detector:
+
+```bash
+uv run python -m evaluation.mot_crossing_candidates \
+  --gt runtime/evaluation/mot17-source/gt.txt \
+  --seqinfo runtime/evaluation/mot17-source/seqinfo.ini \
+  --line-start 0.5,0.45 --line-end 0.5,0.90 \
+  --output evaluation/mot17-source/candidates.json
+```
+
+The output stays **pending visual audit**. It is not a scored or frozen benchmark
+manifest and contains no ordinary exposure. Adjacent, eligible publisher frames
+must straddle the finite segment; missing, obscured, and exactly-on-line points
+cannot silently become reviewed crossings. Audit the raw frame alignment and
+physical event before converting any proposal into a label. See
+[source acquisition and limitations](../docs/context/public-tracking-sources.md).

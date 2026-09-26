@@ -1,0 +1,9 @@
+# Fence event contract
+
+Fence geometry is an advisory, image-space scene annotation. A camera scene revision is immutable after approval and carries a normalized convex quadrilateral for each fence. Points are ordered top-left, top-right, base-right, base-left; the first two points define the slanted top edge. `protected_side` is a normalized point outside the quadrilateral and identifies the near/far side. `direction` is required and is `entering`, `exiting`, or `either`. Every fence has a stable `id` and display `label`.
+
+`behavior.fence_geometry.validate_fences` returns sanitized copies and rejects missing fields, non-finite or out-of-range coordinates, duplicate/degenerate/self-intersecting/non-convex quads, duplicate IDs, and an ambiguous protected-side point. `validate_scene_revision` requires explicit approval and a revision ID. Geometry is configuration; overlap with it never creates an evidence fact.
+
+`assess_candidate_event` is an independent temporal evidence gate for `fence_climb_attempt` and `fence_crossing`. The temporal model supplies explicit, timestamped source observations. At least two observations must be in time order and include explicit `climb_motion` evidence. Occlusion, broken tracks, unknown direction, wrong direction, stale or unapproved geometry, and missing observations remain inspector-only or suppressed. A crossing additionally requires an explicit visible before/after traversal fact. Ordinary proximity or contact alone is suppressed. The gate does not infer identity, intent, guilt, risk, or accuracy.
+
+Integration is a later phase: `existingAnalyzer.suggest_scene` may propose a quad, followed by human approval that creates a revision. Independent benchmark phases should measure geometry validation, temporal evidence gating, and reviewer outcomes separately before any production integration.
