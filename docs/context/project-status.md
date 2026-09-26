@@ -67,7 +67,7 @@ The application has two materially different AI paths:
 1. **Recorded clip auto-analysis** (`main.py:240-435`): a background queue analyzes recorded clips using its own strongly directive JSON prompt and writes a sidecar. Its rules equate proximity or posture change with violence, rigid held objects with weapons, and presence with elevated threat.
 2. **Analyze/replay and autonomous clip understanding** (`main.py:1948-2161`, `2164-2258`, `505-535`): YOLO/person-frame or even temporal mosaic sampling feeds image captions, a summary pass, and a separate 0–100 threat assessment. Autonomous clips disable YOLO filtering; the upload path defaults to it. These outputs are not interchangeable labels or calibrated probabilities.
 
-`test_recorded_pipeline.py` reproduces the `/analyze/start`-style recorded-video path. It selects the newest recording (or with `--newest`, a recording/upload), stages a copy and prints errors, timings, and outputs. It is a diagnostic script, not an evaluation suite: it has no fixed corpus, annotations, assertions, or accuracy metrics.
+`test_recorded_pipeline.py` was a manual diagnostic for this path with no corpus or assertions; it was removed on 2026-09-26.
 
 ## Historical baseline concerns from code inspection
 

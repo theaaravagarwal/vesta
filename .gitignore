@@ -14,10 +14,10 @@ uploads/
 outputs/
 cache/
 
-# Large model/checkpoint artifacts (keep ONNX export in repo)
+# Large model/checkpoint artifacts
 *.pt
 *.pth
-!*.onnx
+*.onnx
 
 # Large generated media artifacts
 *.mp4

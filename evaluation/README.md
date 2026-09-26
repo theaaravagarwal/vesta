@@ -17,7 +17,7 @@ project's camera. Their annotations are deliberately **unreviewed** until a pers
 labels event spans; zero model alerts does not prove correctness.
 
 ```bash
-.venv/bin/python evaluation/fetch_meva.py
+# fetch MEVA clips with evaluation/fetch_crossing_corpus.py (see docs/context/crossing-acquisition.md)
 .venv/bin/python evaluation/replay.py datasets/meva-demo/manifest.json --output runs/meva-predictions.json
 .venv/bin/python evaluation/evaluate.py datasets/meva-demo/manifest.json runs/meva-predictions.json
 ```
@@ -88,16 +88,7 @@ contain `elapsed_s`, `processing` summarizes that wall time across available
 records. It may include upload, queue, and processing time, so it is not an
 inference-latency or live-capacity measurement.
 
-For an explicitly selected offline spatial diagnostic, run the paired probe with
-the same 2 fps, at most 8-second input contract used by the analyzer:
-
-```bash
-.venv/bin/python -m evaluation.probe_views --video path/to/video.mp4 \
-  --start 12 --end 20 --focus-box 0.20 0.20 0.60 0.80 \
-  --output runs/spatial-probe.json
-```
-
-This is a diagnostic comparison, not a benchmark score or a production default.
+For the paired full-view versus focus-crop diagnostic, use `scripts/inference_reliability_probe.py`.
 
 ## Learning
 

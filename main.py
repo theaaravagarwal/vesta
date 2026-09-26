@@ -38,7 +38,6 @@ CLIPS_CACHE_DIR = CACHE_DIR / "video_clips"
 RECORDINGS_DIR = RUNTIME_DIR / "recordings"
 
 PT_MODEL_PATH = PERSON_DIR / "yolo26s.pt"
-ONNX_MODEL_PATH = PERSON_DIR / "yolo26s.onnx"
 
 LLAMACPP_BASE_URL = os.getenv("LLAMACPP_BASE_URL", "http://127.0.0.1:8078")
 LLAMACPP_MODEL = os.getenv("LLAMACPP_MODEL", "local-model")
@@ -70,9 +69,6 @@ CAMERA_CONTEXT = os.getenv(
     "CAMERA_CONTEXT",
     "This camera covers an outdoor area. Describe only observable activity and state uncertainty when the available evidence is insufficient.",
 )
-RECORDING_ANALYSIS_GRID_N = max(2, int(os.getenv("RECORDING_ANALYSIS_GRID_N", "4")))
-RECORDING_ANALYSIS_CELL_PX = max(192, int(os.getenv("RECORDING_ANALYSIS_CELL_PX", "384")))
-RECORDING_ANALYSIS_MOTION_BIAS = float(os.getenv("RECORDING_ANALYSIS_MOTION_BIAS", "0.85"))
 RECORDING_ANALYSIS_FRAMES = max(4, int(os.getenv("RECORDING_ANALYSIS_FRAMES", "12")))
 RECORDING_ANALYSIS_SAMPLE_POOL = max(60, int(os.getenv("RECORDING_ANALYSIS_SAMPLE_POOL", "400")))
 AUTONOMOUS_PROMPT = os.getenv(
@@ -317,25 +313,6 @@ def sample_frames_for_analysis(video_path: str, target: int = 16) -> list[np.nda
         return [np.array(Image.open(p).convert("RGB")) for p in picks]
 
 
-def _motion_weighted_pick(frames: list[np.ndarray], target: int, motion_bias: float) -> list[np.ndarray]:
-    if len(frames) <= target:
-        return frames
-    diffs: list[float] = [0.0] * len(frames)
-    for i in range(1, len(frames)):
-        a = frames[i - 1].astype(np.int16)
-        b = frames[i].astype(np.int16)
-        diffs[i] = float(np.abs(b - a).mean())
-    motion_bias = min(0.95, max(0.0, motion_bias))
-    n_motion = int(round(target * motion_bias))
-    n_even = max(1, target - n_motion)
-    even_indices = set(int(i) for i in np.linspace(0, len(frames) - 1, n_even, dtype=int))
-    motion_ranked = sorted(range(len(frames)), key=lambda i: diffs[i], reverse=True)
-    picked: set[int] = set(even_indices)
-    for idx in motion_ranked:
-        if len(picked) >= target:
-            break
-        picked.add(idx)
-    return [frames[i] for i in sorted(picked)]
 
 
 def _motion_only_pick(frames: list[np.ndarray], target: int) -> list[np.ndarray]:
@@ -1079,24 +1056,14 @@ def allowed_media(filename: str, *, include_images: bool = True, include_videos:
 
 
 def select_model_and_device() -> tuple[Path, str, bool]:
+    if not PT_MODEL_PATH.exists():
+        raise RuntimeError(f"No model found at {PT_MODEL_PATH}.")
     if torch.cuda.is_available():
-        if PT_MODEL_PATH.exists():
-            return PT_MODEL_PATH, "cuda:0", True
-        if ONNX_MODEL_PATH.exists():
-            return ONNX_MODEL_PATH, "cuda:0", False
-        raise RuntimeError(f"No model found at {
-                           PT_MODEL_PATH} or {ONNX_MODEL_PATH}.")
-
+        return PT_MODEL_PATH, "cuda:0", True
     if REQUIRE_GPU:
         raise RuntimeError(
             "GPU mode is required but CUDA is unavailable. Set REQUIRE_GPU=0 for CPU fallback.")
-
-    if ONNX_MODEL_PATH.exists():
-        return ONNX_MODEL_PATH, "cpu", False
-    if PT_MODEL_PATH.exists():
-        return PT_MODEL_PATH, "cpu", False
-    raise RuntimeError(f"No model found at {
-                       PT_MODEL_PATH} or {ONNX_MODEL_PATH}.")
+    return PT_MODEL_PATH, "cpu", False
 
 
 def get_model() -> YOLO:

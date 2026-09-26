@@ -68,7 +68,7 @@ YOLO does the person/motion gating. A llama.cpp OpenAI-compatible endpoint (Qwen
 
 ## How analysis works
 
-1. YOLO (`yolo26s.pt` / `yolo26s.onnx`) filters frames containing people, biased toward high-motion samples.
+1. YOLO (`yolo26s.pt`) filters frames containing people, biased toward high-motion samples.
 2. Frames are tiled into 4×4 temporal mosaics spanning the clip's timeline (up to ~24 mosaics).
 3. Each mosaic is captioned by the llama.cpp endpoint; a final pass scores the clip (0–100) and produces a written threat assessment.
 4. Results are written to a `.json` sidecar next to the recording.
@@ -142,7 +142,7 @@ surveillance-unified/
 ├── templates/index.html   # Single-page UI (Home / Live / Recordings / Analyze)
 ├── run.sh
 ├── pyproject.toml
-├── person-detect/         # YOLO weights (yolo26s.pt / .onnx) + standalone demo
+├── person-detect/         # YOLO weights (yolo26s.pt) + standalone demo
 ├── video-understanding/   # Earlier standalone experiments (reference)
 └── runtime/               # Created on first run
     ├── uploads/           # User uploads
