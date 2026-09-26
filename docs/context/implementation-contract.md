@@ -3,7 +3,7 @@
 ## HTTP interface
 
 All JSON errors use `{ "error": "message" }` with an appropriate non-2xx status.
-The new default page is `/review`; `/` redirects there, and the original UI remains `/legacy`.
+The default page is `/review`; `/` redirects there. The original `/legacy` UI was removed on 2026-09-26.
 
 - `POST /api/videos`: multipart `video`, optional `captured_at` ISO8601 with offset and `timezone` IANA name. Returns 202 `{video, job}`. Upload queues analysis; no camera access.
 - `GET /api/videos`: `{videos: [...]}` newest first.

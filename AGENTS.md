@@ -13,7 +13,7 @@ for current architecture, decisions, and roadmap.
 
 Key areas:
 
-- `main.py`: original unified Flask application and live/recording flows.
+- `main.py`: shared YOLO and mosaic analysis pipeline used by `scripts/compute-check.py`; no routes (the live prototype was removed).
 - `behavior/`: review workflow, persistence, analysis jobs, and API behavior.
 - `templates/` and `static/`: browser UI.
 - `evaluation/`: manifests, replay, and evaluation metrics.

@@ -55,7 +55,8 @@ completed job. See [verification](verification.md), [host runbook](compute-host.
 and [API contract](implementation-contract.md) for current evidence and behavior.
 
 The notes below preserve the original audit rather than describing the new
-worker. Original camera scheduling/live-state limitations still apply to `/legacy`.
+worker. The `/legacy` application they describe was removed on 2026-09-26; line
+references are to the historical `main.py`.
 
 
 ## Original baseline (commit 70243b5)
