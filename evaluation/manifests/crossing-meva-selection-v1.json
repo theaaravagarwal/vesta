@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "artifact_kind": "curation_selection_plan",
+  "frozen_benchmark_schema_version": 2,
+  "benchmark": "vesta-meva-crossing-corpus-v1",
+  "status": "development_sample_acquired_heldout_pending_visual_audit",
+  "source_catalog": "https://raw.githubusercontent.com/Kitware/mevid/main/mevid-v1-video-URLS.txt",
+  "annotation_source": "https://mevadata.org/ (publisher metadata/boxes require separate acquisition; the annotation package's chip/tracklet identifiers are not treated as raw-video PTS labels)",
+  "license": "CC-BY-4.0",
+  "license_url": "https://mevadata.org/resources/MEVA-data-license.txt",
+  "attribution": "MEVA, Kitware Inc. and IARPA; Corona et al., WACV 2021",
+  "dataset_cap_bytes": 26843545600,
+  "selection": {
+    "publisher_scene_metadata": "school",
+    "environment": "unknown_pending_visual_audit",
+    "development": {
+      "views": ["G336", "G339", "G419"],
+      "max_clips_per_view": 3,
+      "split_date_rule": "earliest source-date groups in the catalog",
+      "acquired_inventory": "crossing-meva-dev-v1.json"
+    },
+    "held_out": {
+      "views": ["G639", "G420", "G330"],
+      "max_clips_per_view": 20,
+      "split_date_rule": "latest source-date groups in the catalog"
+    },
+    "disjoint_keys": ["camera_view", "source_date", "session_id"]
+  },
+  "qualification_targets": {
+    "held_out_crossing_episodes": 100,
+    "held_out_views": 3,
+    "crossings_per_view": 20,
+    "ordinary_exposure_seconds_per_view": 3600,
+    "requires_independent_visual_audit": true
+  },
+  "assets": [],
+  "clips": [],
+  "development_inventory": "crossing-meva-dev-v1.json",
+  "notes": "This is an acquisition and curation plan, not an acquired or scored dataset. Filename scene/time fields are publisher metadata only; they do not establish outdoor or daylight conditions. Do not infer crossing labels from annotation chip filenames or tracklet indices: a raw-video PTS/scene mapping requires a separate audit. The acquisition script records checksums and probe data after download, but leaves crossing, ordinary, and uncertainty labels pending independent visual audit. Transform this candidate artifact into frozen schema 2 only after labels, source groups, code/model/config hashes, and input checksums are reviewed and frozen.",
+  "acquisition_command": "python3 evaluation/fetch_crossing_corpus.py --stage dev --count-per-view 1 --download --contact-sheets --output datasets/meva-crossing-corpus/crossing-dev-sample.json"
+}
