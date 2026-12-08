@@ -21,6 +21,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from .capture import validate_camera_id
+from .live import LivePublisher
 from .replay_source import ReplayCapture, ReplayRegistry
 
 # Must be set before OpenCV's FFmpeg backend is imported. It keeps native
@@ -383,6 +384,7 @@ class BoundaryCollectorService:
         self.inference_imgsz = inference_imgsz
         self.diagnostic_trace = (ReplayDiagnosticTrace(diagnostic_trace_path, max_bytes=diagnostic_trace_max_bytes)
                                  if diagnostic_trace_path is not None else None)
+        self.live = LivePublisher(self.store.root, self._cv2)
         self._stop = threading.Event()
         self._runners: dict[str, tuple[threading.Thread, threading.Event]] = {}
         self._lock = threading.Lock()
@@ -879,6 +881,7 @@ class BoundaryCollectorService:
                 last_frame_at = now
                 sequence += 1
                 metrics["frames_read"] = sequence
+                self.live.publish(camera_id, frame)  # rate-limited, watched-only, never raises
                 metrics["media_timestamp_s"] = media_timestamp_s
                 if is_replay and metrics["replay_source_epoch_s"] is None and source_observed_at_s is not None and media_timestamp_s is not None:
                     # This is the reader's frame-origin epoch, captured before

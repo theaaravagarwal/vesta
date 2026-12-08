@@ -10,6 +10,7 @@ Working notes for the Vesta campus-camera project. These documents separate insp
   100-crossing, three-view daylight gate and twelve-hour experiment budget
 - [Qualification system design](qualification-system-design.md)
 - [Supervised pilot plan](pilot-plan.md)
+- [Live view](live-view.md) — low-fps Monitor aid, published only while watched
 - [Decisions and provenance](decisions.md)
 - [Compute host notes](compute-host.md) (maintained separately)
 - [Compute hardware and network measurements](compute.md)

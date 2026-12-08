@@ -46,6 +46,10 @@
               <span class="badge muted" id="collector-state">Unavailable</span>
             </div>
             <div class="monitor-preview" id="monitor-preview"><p id="monitor-frame-empty">Camera state is not available.</p></div>
+            <div class="live-view" id="live-view" hidden>
+              <div class="live-head"><h3 id="live-view-label">Live view (low frame rate, may lag a few seconds)</h3><button type="button" class="button secondary" id="live-toggle">Pause live view</button></div>
+              <div class="monitor-preview"><img id="live-img" alt="Live camera view" hidden><p id="live-status" role="status">Live view is off.</p></div>
+            </div>
             <dl class="monitor-facts">
               <div>
                 <dt>Evidence source</dt>

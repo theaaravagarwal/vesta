@@ -1699,6 +1699,7 @@
       empty.hidden=false;
       empty.textContent=camera?'No preview frame is available.':'Camera state is not available.';
     }
+    liveUpdate(camera,collector);
     dashboardNode('#collector-start').disabled=!(camera&&camera.calibration_state==='calibrated'&&camera.active_revision_id&&collector.state!=='running');
     dashboardNode('#collector-stop').disabled=!(['running','connecting','reconnecting','paused'].includes(collector.state)||desired==='running'||desired==='setup');
   }
@@ -2423,5 +2424,72 @@
   overview.timer=setInterval(loadOverview,10000);
   loadOverview();
   // --- end cameras overview ---
+
+  // --- live view ---
+  // Low-fps monitoring aid. Not a recording; a missing frame never means a clear scene.
+  const live={started:0,camera:null,paused:false,retry:null,delay:1000,tick:null};
+  function liveWanted(camera,collector){
+    return Boolean(camera&&collector&&collector.state==='running'&&monitorVisible()&&!live.paused);
+  }
+  function liveSet(text){
+    const status=dashboardNode('#live-status'),img=dashboardNode('#live-img');
+    if(!status||!img)return;
+    status.textContent=text;
+    status.hidden=!text;
+    img.hidden=Boolean(text);
+  }
+  function liveStop(){
+    const img=dashboardNode('#live-img');
+    clearTimeout(live.retry);live.retry=null;
+    if(img&&img.getAttribute('src'))img.removeAttribute('src');
+  }
+  function liveStart(){
+    const img=dashboardNode('#live-img');
+    if(!img||!live.camera)return;
+    liveStop();
+    liveSet('Connecting to live view...');
+    live.started=Date.now();
+    img.src='/api/cameras/'+encodeURIComponent(live.camera)+'/live.mjpg?t='+Date.now();
+  }
+  function liveUpdate(camera,collector){
+    const panel=dashboardNode('#live-view'),toggle=dashboardNode('#live-toggle');
+    if(!panel||!toggle)return;
+    panel.hidden=!camera;
+    if(!camera){live.camera=null;liveStop();return;}
+    const changed=live.camera!==camera.id;
+    live.camera=camera.id;
+    toggle.textContent=live.paused?'Resume live view':'Pause live view';
+    const img=dashboardNode('#live-img');
+    if(liveWanted(camera,collector)){
+      if(changed||!img.getAttribute('src')&&!live.retry){live.delay=1000;liveStart();}
+    }else{
+      liveStop();
+      liveSet(live.paused?'Live view is paused.':collector&&collector.state==='running'?'Live view is off.':'Live view is offline: the collector is not running. No frame does not mean the scene is clear.');
+    }
+  }
+  (function wireLive(){
+    const img=dashboardNode('#live-img'),toggle=dashboardNode('#live-toggle');
+    if(!img||!toggle)return;
+    img.addEventListener('load',()=>{live.delay=1000;liveSet('');});
+    img.addEventListener('error',()=>{
+      if(!img.getAttribute('src'))return;
+      img.removeAttribute('src');
+      liveSet('Live view unavailable (the collector may be offline or the viewer limit reached). Retrying.');
+      live.retry=setTimeout(()=>{live.retry=null;if(!live.paused&&monitorVisible())liveStart();},live.delay);
+      live.delay=Math.min(10000,live.delay*2);
+    });
+    toggle.addEventListener('click',()=>{
+      live.paused=!live.paused;
+      toggle.textContent=live.paused?'Resume live view':'Pause live view';
+      if(live.paused){liveStop();liveSet('Live view is paused.');}else{live.delay=1000;liveStart();}
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)liveStop();});
+    // Free the server stream when the Monitor tab is left, and reconnect before the 10 min server cap.
+    setInterval(()=>{
+      if(!monitorVisible()){if(img.getAttribute('src')){liveStop();liveSet('Live view is off.');}}
+      else if(img.getAttribute('src')&&Date.now()-live.started>9*60*1000)liveStart();
+    },3000);
+  })();
+  // --- end live view ---
   Promise.all([loadSystem(),loadOutbox(),loadVideos(),loadCameras(),loadReplayAssets(),loadQualification()]);
 })();

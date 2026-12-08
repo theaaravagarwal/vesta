@@ -21,7 +21,7 @@ from .analyzer import EVENT_POLICY, SAMPLE_FPS, STRIDE_S, WINDOW_S, TemporalAnal
 from .boundary import CameraSecrets
 from .capture import CameraQueue, CameraQueueLimits
 from .common import _json, _valid_scene, event_obj, json_error, utcnow  # noqa: F401
-from .routes_boundary import register_boundary_routes
+from .routes_boundary import register_boundary_routes, register_live_routes
 from .routes_review import (  # noqa: F401
     ALLOWED_EXTENSIONS,
     MAX_CAMERA_CHUNK_BYTES,
@@ -129,5 +129,6 @@ def behavior_blueprint(store: Store, worker: BehaviorWorker, camera_queue: Camer
     camera_queue = camera_queue or CameraQueue(store, CameraQueueLimits())
     boundary_secrets = boundary_secrets or CameraSecrets(store.root / "camera-secrets")
     register_boundary_routes(bp, store, boundary_secrets)
+    register_live_routes(bp, store)
     register_review_routes(bp, store, worker, camera_queue, boundary_secrets)
     return bp

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, request, send_file
+from flask import Blueprint, Response, current_app, jsonify, request, send_file
 
 from .boundary import CameraSecrets, PREVIEW_ID, VIEW_ID, validate_id
 from .capture import validate_camera_id
@@ -13,6 +14,7 @@ from .qualification import current_detector_binding, qualification_report
 from .common import event_obj, json_error
 from .store import Store
 from .store_boundary import camera_health
+from . import live
 
 
 def boundary_payload(store: Store, boundary_secrets: CameraSecrets, camera_id: str):
@@ -307,3 +309,58 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
             store.root,
             current_detector=current_detector_binding(model_path, detector_config),
         ))
+
+
+def register_live_routes(bp: Blueprint, store: Store) -> None:
+    """Monitoring-aid live view; see docs/context/live-view.md."""
+
+    def known(camera_id: str):
+        try:
+            validate_camera_id(camera_id)
+        except Exception:
+            return False
+        return store.boundary_camera(camera_id) is not None
+
+    @bp.get("/api/cameras/<camera_id>/live.jpg")
+    def boundary_live_jpg(camera_id):
+        if not known(camera_id):
+            return json_error("camera not found", 404)
+        live.touch_watch(store.root, camera_id)
+        path = live.frame_path(store.root, camera_id)
+        try:
+            fresh = time.time() - path.stat().st_mtime <= 15
+            data = path.read_bytes() if fresh else b""
+        except OSError:
+            fresh = False
+        if not fresh:
+            return json_error("no recent live frame", 404)
+        return Response(data, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @bp.get("/api/cameras/<camera_id>/live.mjpg")
+    def boundary_live_mjpg(camera_id):
+        if not known(camera_id):
+            return json_error("camera not found", 404)
+        cfg = current_app.config
+        if not live.acquire_stream(int(cfg.get("BEHAVIOR_LIVE_MAX_STREAMS", 4))):
+            body, status = json_error("live view is at capacity", 503)
+            return body, status, {"Retry-After": "10"}
+        released = []
+
+        def release():
+            if not released:
+                released.append(1)
+                live.release_stream()
+
+        def body():
+            try:
+                yield from live.mjpeg_parts(
+                    store.root, camera_id, fps=live.live_fps(),
+                    max_s=float(cfg.get("BEHAVIOR_LIVE_MAX_S", 600)),
+                    no_frame_s=float(cfg.get("BEHAVIOR_LIVE_NO_FRAME_S", 15)))
+            finally:
+                release()
+
+        response = Response(body(), mimetype="multipart/x-mixed-replace; boundary=frame",
+                            headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"})
+        response.call_on_close(release)  # also covers a generator that never started
+        return response
