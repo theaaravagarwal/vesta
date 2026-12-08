@@ -5,12 +5,14 @@ This checks execution, not detector accuracy or training quality.
 """
 
 from pathlib import Path
+from urllib import request
+import base64
 import hashlib
 import json
 import os
 import subprocess
-import sys
 import time
+from io import BytesIO
 
 import numpy as np
 import torch
@@ -18,19 +20,21 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("YOLO_CONFIG_DIR", str(ROOT / "runtime" / "ultralytics"))
-os.environ["VESTA_DISABLE_BEHAVIOR_WORKER"] = "1"
-sys.path.insert(0, str(ROOT))
-import main
+from ultralytics import YOLO
+
+MODEL_PATH = ROOT / "person-detect" / "yolo26s.pt"
+LLAMACPP_BASE_URL = os.getenv("LLAMACPP_BASE_URL", "http://127.0.0.1:8078")
+LLAMACPP_MODEL = os.getenv("LLAMACPP_MODEL", "local-model")
+DEVICE = "cuda:0"
 
 
 def check() -> None:
     assert torch.cuda.is_available(), "CUDA unavailable"
-    detector = main.get_model()
-    results = main.safe_yolo_predict(
-        detector,
+    detector = YOLO(str(MODEL_PATH))
+    results = detector.predict(
         source=np.zeros((640, 640, 3), dtype=np.uint8),
-        device=main.inference_device,
-        half=main.inference_half,
+        device=DEVICE,
+        half=True,
         verbose=False,
         imgsz=640,
     )
@@ -45,7 +49,7 @@ def check() -> None:
     torch.cuda.synchronize()
     assert not torch.equal(before, layer.weight), "Optimizer did not update weights"
     print(f"PASS GPU: {torch.cuda.get_device_name(0)}")
-    print(f"PASS detector: {main.loaded_model_path.name} on {main.inference_device}")
+    print(f"PASS detector: {MODEL_PATH.name} on {DEVICE}")
     print("PASS synthetic backward/optimizer step; no dataset or trained artifact")
 
 
@@ -59,9 +63,35 @@ def gpu_memory_mib() -> str:
     return result.stdout.strip().splitlines()[0]
 
 
+def query_vlm(images: list[Image.Image], prompt: str) -> str:
+    content: list[dict[str, object]] = [{"type": "text", "text": prompt}]
+    for image in images:
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", quality=90)
+        url = "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+        content.append({"type": "image_url", "image_url": {"url": url}})
+    payload = {
+        "model": LLAMACPP_MODEL,
+        "messages": [{"role": "user", "content": content}],
+        "max_tokens": 64,
+        "temperature": 0.0,
+        "stream": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    req = request.Request(
+        f"{LLAMACPP_BASE_URL.rstrip('/')}/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with request.urlopen(req, timeout=300) as resp:
+        message = json.load(resp)["choices"][0]["message"]
+    return message.get("content") or message.get("reasoning_content") or ""
+
+
 def check_vlm_payload(image_count: int) -> None:
     captured: list[dict[str, object]] = []
-    original_urlopen = main.request.urlopen
+    original_urlopen = request.urlopen
 
     def capture_request(req, *args, **kwargs):
         body = req.data
@@ -71,7 +101,7 @@ def check_vlm_payload(image_count: int) -> None:
         n_images = sum(part.get("type") == "image_url" for part in content)
         if n_images != image_count:
             raise AssertionError(f"expected {image_count} images, got {n_images}")
-        if payload["model"] != main.LLAMACPP_MODEL:
+        if payload["model"] != LLAMACPP_MODEL:
             raise AssertionError("unexpected configured VLM model")
         captured.append(
             {
@@ -83,7 +113,7 @@ def check_vlm_payload(image_count: int) -> None:
         )
         return original_urlopen(req, *args, **kwargs)
 
-    main.request.urlopen = capture_request
+    request.urlopen = capture_request
     try:
         images = []
         for i in range(image_count):
@@ -95,16 +125,13 @@ def check_vlm_payload(image_count: int) -> None:
             images.append(image)
         before = gpu_memory_mib()
         started = time.perf_counter()
-        answer = main.query_llamacpp_with_images(
-            images,
-            "Describe the synthetic test image(s) in one short sentence.",
-            max_tokens=64,
-            temperature=0.0,
+        answer = query_vlm(
+            images, "Describe the synthetic test image(s) in one short sentence."
         )
         elapsed = time.perf_counter() - started
         after = gpu_memory_mib()
     finally:
-        main.request.urlopen = original_urlopen
+        request.urlopen = original_urlopen
 
     assert answer.strip(), "VLM returned no text"
     assert len(captured) == 1, "request was not captured exactly once"

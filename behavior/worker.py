@@ -38,7 +38,7 @@ def config_version() -> str:
 CONFIG_VERSION = config_version()
 
 
-_H264_ARGS = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"]
+_H264_ARGS = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "23", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"]
 
 
 class BehaviorWorker:
@@ -58,11 +58,12 @@ class BehaviorWorker:
 
     def loop(self):
         while not self.stop_event.is_set():
+            self.store.job_event.clear()
             row = self.store.one(
                 "SELECT * FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1"
             )
             if not row:
-                self.stop_event.wait(0.2)
+                self.store.job_event.wait(2)  # fallback poll for jobs inserted by other processes
                 continue
             self.run_job(row["id"])
 

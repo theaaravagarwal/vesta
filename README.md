@@ -7,9 +7,8 @@ Project context, roadmap, and compute-host operations: **[docs/context/README.md
 The default application now analyzes uploaded videos into a timeline of candidate
 behaviors with evidence clips, uncertainty, review corrections, and editable scene
 context. It uses persistent person tracks and overlapping temporal windows; person
-detection alone does not create an alert. The earlier live-camera prototype was removed;
-`main.py` now holds only the shared YOLO and mosaic analysis pipeline that
-`scripts/compute-check.py` exercises on the host.
+detection alone does not create an alert. The earlier live-camera prototype and its
+`main.py` pipeline were removed; `scripts/compute-check.py` is a standalone GPU check.
 
 **Primary compute host:** `software@100.64.0.7`, checkout `/home/software/vesta`.
 Access the running host through SSH, then open the local URL:
@@ -49,14 +48,6 @@ python -m unittest discover -s tests -v
 ./scripts/remote-compute.sh scripts/compute-check.py
 ```
 
-## Analysis pipeline (`main.py`)
-
-Used by `scripts/compute-check.py`; the review app in `behavior/` has its own worker.
-
-1. YOLO (`yolo26s.pt`) filters frames containing people, biased toward high-motion samples.
-2. Frames are tiled into 4×4 temporal mosaics spanning the clip's timeline (up to ~24 mosaics).
-3. Each mosaic is captioned by the llama.cpp endpoint; a final pass scores the clip (0–100) and produces a written threat assessment.
-
 ## Prerequisites
 
 - Python 3.12+
@@ -83,7 +74,6 @@ Default review URL: **http://127.0.0.1:33263/review**
 
 **Detection**
 - `REQUIRE_GPU` (default `1`; `0` allows CPU fallback)
-- `YOLO_FRAME_WORKERS` (default `4`)
 
 Example (CPU fallback + custom LLM endpoint):
 
@@ -95,7 +85,6 @@ REQUIRE_GPU=0 LLAMACPP_BASE_URL=http://10.0.0.5:8080 ./run.sh
 
 ```
 surveillance-unified/
-├── main.py                # Shared YOLO + mosaic analysis pipeline (no routes)
 ├── behavior/              # Review app: Flask blueprint, store, worker
 ├── templates/, static/    # Review, fence setup, annotated player, benchmarks UI
 ├── run.sh

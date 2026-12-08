@@ -47,6 +47,8 @@ class Store(BoundaryStore):
             p.mkdir(parents=True, exist_ok=True)
         self.db_path = root / "behavior.sqlite3"
         self.lock = threading.RLock()
+        self._local = threading.local()
+        self.job_event = threading.Event()  # wakes the worker; other processes rely on its poll fallback
         self._init(recover_jobs=recover_jobs)
 
     @staticmethod
@@ -149,39 +151,49 @@ class Store(BoundaryStore):
             c.commit()
             c.close()
 
+    def _tc(self):
+        # One cached connection per thread; freed with the thread or the Store.
+        c = getattr(self._local, "c", None)
+        if c is None:
+            c = self._local.c = self.conn()
+        return c
+
     def one(self, q, args=()):
         with self.lock:
-            c = self.conn()
+            cur = self._tc().execute(q, args)
             try:
-                return c.execute(q, args).fetchone()
+                return cur.fetchone()
             finally:
-                c.close()
+                cur.close()
 
     def all(self, q, args=()):
         with self.lock:
-            c = self.conn()
+            return self._tc().execute(q, args).fetchall()
+
+    def _write(self, fn):
+        with self.lock:
+            c = self._tc()
             try:
-                return c.execute(q, args).fetchall()
-            finally:
-                c.close()
+                fn(c)
+                c.commit()
+                self.job_event.set()
+            except BaseException:
+                c.rollback()
+                raise
 
     def insert(self, table: str, values: dict[str, Any], *, or_ignore: bool = False) -> None:
-        with self.lock:
-            c = self.conn()
-            try:
-                insert_row(c, table, values, or_ignore=or_ignore)
-                c.commit()
-            finally:
-                c.close()
+        self._write(lambda c: insert_row(c, table, values, or_ignore=or_ignore))
 
     def run(self, q, args=()):
-        with self.lock:
-            c = self.conn()
-            try:
-                c.execute(q, args)
-                c.commit()
-            finally:
-                c.close()
+        self._write(lambda c: c.execute(q, args))
+
+    def notify_job(self):
+        self.job_event.set()
+
+    def close(self):
+        c, self._local.c = getattr(self._local, "c", None), None
+        if c is not None:
+            c.close()
 
     def job(self, row):
         return {k: row[k] for k in ("id", "status", "progress", "stage", "error")}

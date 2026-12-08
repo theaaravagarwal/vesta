@@ -14,8 +14,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from flask import request
-
 from .capture import validate_camera_id
 from .boundary import PREVIEW_ID, VIEW_ID, validate_id, validate_lines
 from .replay_source import validate_replay_asset_id

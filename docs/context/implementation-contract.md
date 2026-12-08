@@ -33,7 +33,7 @@ Outbox item: `{id, event_id, created_at, status, action}`. Deduplicate by event 
 
 ## Ownership and integration
 
-- Backend worker owns `behavior/`, `tests/test_behavior*.py`, and `main.py`. Expose `behavior.create_app()` so dedicated host service can avoid importing legacy model/global workers. Also integrate `/review` and blueprint into main if feasible without circular imports; host defaults to `behavior:create_app()`.
+- Backend worker owns `behavior/`, and `tests/test_behavior*.py` (the legacy `main.py` was removed). Expose `behavior.create_app()` so dedicated host service can avoid importing legacy model/global workers. Also integrate `/review` and blueprint into main if feasible without circular imports; host defaults to `behavior:create_app()`.
 - UI worker owns `templates/review.html`, `static/review.css`, `static/review.js` and design docs only. Use this contract; no backend edits.
 - Host worker owns remote environment, user services, and local `deploy/`, `scripts/compute-check.py`, `scripts/remote-compute.sh`, `docs/context/compute-host.md`. Do not start final service until backend ready.
 - Root owns evaluation tooling/docs, dependency manifest/lock and integration. No worker commits or pushes.

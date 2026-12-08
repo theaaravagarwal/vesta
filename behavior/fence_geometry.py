@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite
-from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
 DIRECTIONS = frozenset({"entering", "exiting", "either"})

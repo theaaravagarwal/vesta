@@ -59,6 +59,7 @@ def create_video_job(store: Store, *, vid: str, name: str, path: Path, frame: Pa
             insert_row(conn, "videos", video)
             insert_row(conn, "jobs", job)
             conn.commit()
+            store.notify_job()
         finally:
             conn.close()
     return vid, job["id"], False

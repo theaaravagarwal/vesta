@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, hashlib, json, math
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 TRACE_LIMIT = 64 * 1024 * 1024
 ARTIFACT_LIMIT = 16 * 1024 * 1024
