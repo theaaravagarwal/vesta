@@ -19,6 +19,13 @@ WINDOW_S, STRIDE_S, SAMPLE_FPS = 8.0, 4.0, 2.0
 EVENT_POLICY = os.getenv("BEHAVIOR_EVENT_POLICY", "baseline")
 if EVENT_POLICY not in {"baseline", "observable-v3"}:
     raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
+# Sent only when set. Thinking VLMs (e.g. qwen3-vl) need "none" so the reasoning
+# trace does not consume the token budget of a strict-JSON answer.
+REASONING_EFFORT = os.getenv("BEHAVIOR_VLM_REASONING_EFFORT", "").strip()
+
+
+def _reasoning() -> dict:
+    return {"reasoning_effort": REASONING_EFFORT} if REASONING_EFFORT else {}
 
 
 class _AttemptError(RuntimeError):
@@ -341,6 +348,7 @@ class TemporalAnalyzer:
                     }
                 ],
                 "temperature": 0.0 if EVENT_POLICY == "observable-v3" else 0.1,
+                **_reasoning(),
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {
@@ -456,6 +464,7 @@ class TemporalAnalyzer:
                     }
                 ],
                 "temperature": 0.1,
+                **_reasoning(),
                 "max_tokens": int(os.getenv("BEHAVIOR_SCENE_MAX_TOKENS", "512")),
                 "response_format": {"type": "json_schema", "json_schema": {"name": "scene_regions", "strict": True, "schema": scene_schema}},
             }
@@ -513,6 +522,7 @@ class TemporalAnalyzer:
             "model": self.model_name,
             "messages": [{"role": "user", "content": [{"type": "text", "text": text}, *images]}],
             "temperature": 0.1,
+            **_reasoning(),
             "max_tokens": 400,
             "response_format": {"type": "json_schema", "json_schema": {"name": "crossing_description", "strict": True, "schema": schema}},
         }).encode()

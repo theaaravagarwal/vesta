@@ -45,6 +45,17 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(out[0]["action"], "climbing")
             self.assertEqual([x["outcome"] for x in a.last_attempts][1], "ok")
 
+    def test_reasoning_effort_is_sent_only_when_configured(self):
+        bodies = []
+        def capture(req, timeout=None):
+            bodies.append(json.loads(req.data))
+            return Resp(json.dumps(VALID))
+        for value in ("", "none"):
+            with patch.object(az, "REASONING_EFFORT", value), patch("urllib.request.urlopen", side_effect=capture):
+                TemporalAnalyzer().infer([], 0, 8, {})
+        self.assertNotIn("reasoning_effort", bodies[0])
+        self.assertEqual(bodies[1]["reasoning_effort"], "none")
+
     def test_4xx_is_not_retried(self):
         a, m, out = self.run_infer([http(400), Resp(json.dumps(VALID))])
         self.assertEqual(m.call_count, 1)
