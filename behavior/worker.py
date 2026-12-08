@@ -1,0 +1,421 @@
+"""Background job pipeline: scene suggestion, analysis, event merging."""
+
+from __future__ import annotations
+
+import math
+import os
+import re
+import subprocess
+import threading
+import uuid
+from pathlib import Path
+
+
+from .analyzer import EVENT_POLICY, STRIDE_S, WINDOW_S, TemporalAnalyzer
+from .common import _json, utcnow
+from .store import Store
+
+
+# Spatial crops and the event prompt are independent variables.  Scoring one
+# against the other requires selecting them separately, so a focus run records
+# its own config version rather than implying a different event policy.
+FOCUS_VIEW = os.getenv("BEHAVIOR_FOCUS_VIEW", "0").strip() == "1"
+# One continuous action is reported once per overlapping window, so the same
+# action resuming within a short gap is one candidate rather than several.  Zero
+# keeps the previous overlap-only behavior.
+MERGE_GAP_S = float(os.getenv("BEHAVIOR_MERGE_GAP_S", "0"))
+if not 0 <= MERGE_GAP_S <= WINDOW_S:
+    raise ValueError(f"BEHAVIOR_MERGE_GAP_S must be between 0 and {WINDOW_S}")
+
+
+def config_version() -> str:
+    """Provenance tag written onto every event produced by this process."""
+    policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded"
+    gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
+    return policy + ("-focus" if FOCUS_VIEW else "") + gap + "-evidence2"
+
+
+CONFIG_VERSION = config_version()
+
+
+_H264_ARGS = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"]
+
+
+class BehaviorWorker:
+    def __init__(self, store: Store, analyzer=None):
+        self.store, self.analyzer = store, analyzer or TemporalAnalyzer()
+        self.stop_event = threading.Event()
+        self.thread = None
+        self.model_lock = threading.Lock()
+
+    def start(self):
+        if self.thread and self.thread.is_alive():
+            return
+        self.thread = threading.Thread(
+            target=self.loop, daemon=True, name="behavior-worker"
+        )
+        self.thread.start()
+
+    def loop(self):
+        while not self.stop_event.is_set():
+            row = self.store.one(
+                "SELECT * FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1"
+            )
+            if not row:
+                self.stop_event.wait(0.2)
+                continue
+            self.run_job(row["id"])
+
+    def cancelled(self, jid):
+        r = self.store.one("SELECT cancelled FROM jobs WHERE id=?", (jid,))
+        return not r or bool(r[0])
+
+    def setjob(self, jid, **kw):
+        values = {**kw, "updated_at": utcnow()}
+        cols = ", ".join(f"{k}=?" for k in values)
+        self.store.run(f"UPDATE jobs SET {cols} WHERE id=?", (*values.values(), jid))
+
+    def run_job(self, jid):
+        j = self.store.one("SELECT * FROM jobs WHERE id=?", (jid,))
+        if not j or self.cancelled(jid):
+            self.setjob(jid, status="cancelled", stage="cancelled")
+            return
+        self.setjob(jid, status="processing", stage="preparing", progress=2)
+        try:
+            if j["type"] == "annotations":
+                from .saved_annotations import run_annotation_job
+                run_annotation_job(self, j)
+                return
+            if j["type"] == "scene":
+                self._scene(j)
+                return
+            self._analysis(j)
+        except Exception as e:
+            if j["type"] == "annotations":
+                cancelled = self.cancelled(jid) or isinstance(e, InterruptedError)
+                self.setjob(jid, status="cancelled" if cancelled else "error",
+                            stage="cancelled" if cancelled else "error", error=str(e), progress=100)
+                return
+            self.setjob(jid, status="error", stage="error", error=str(e), progress=100)
+            if j["type"] == "scene":
+                self.store.run(
+                    "UPDATE videos SET scene_status='error',scene_error=? WHERE id=?",
+                    (str(e), j["video_id"]),
+                )
+            else:
+                self.store.run(
+                    "UPDATE analysis_windows SET status='error' "
+                    "WHERE job_id=? AND status NOT IN ('done','error')",
+                    (jid,),
+                )
+                self.store.run(
+                    "UPDATE videos SET status='error',error=? WHERE id=?",
+                    (str(e), j["video_id"]),
+                )
+
+    def _scene(self, j):
+        # Suggestions are generated from representative video evidence; without a dedicated
+        # scene model this remains an explicit error rather than fabricated geometry.
+        v = self.store.one("SELECT * FROM videos WHERE id=?", (j["video_id"],))
+        version = v["scene_version"]
+        self.store.run(
+            "UPDATE videos SET scene_status='processing',scene_error=NULL WHERE id=?",
+            (v["id"],),
+        )
+        self.setjob(j["id"], stage="scene_suggest", progress=30)
+        if self.cancelled(j["id"]):
+            self.setjob(j["id"], status="cancelled", stage="cancelled", progress=100)
+            return
+        try:
+            if not hasattr(self.analyzer, "suggest_scene"):
+                raise RuntimeError("Scene suggestion model is unavailable")
+            regions = self.analyzer.suggest_scene(Path(v["frame_path"]))
+            if self.cancelled(j["id"]):
+                self.setjob(
+                    j["id"], status="cancelled", stage="cancelled", progress=100
+                )
+                return
+            cur = self.store.one(
+                "SELECT scene_version,scene_approved FROM videos WHERE id=?", (v["id"],)
+            )
+            if cur["scene_version"] == version and not cur["scene_approved"]:
+                self.store.run(
+                    "UPDATE videos SET scene_status='suggested',regions=? WHERE id=?",
+                    (_json(regions), v["id"]),
+                )
+            self.setjob(j["id"], status="done", stage="done", progress=100)
+        except Exception as exc:
+            cur = self.store.one(
+                "SELECT scene_version,scene_approved FROM videos WHERE id=?", (v["id"],)
+            )
+            if cur and cur["scene_version"] == version and not cur["scene_approved"]:
+                self.store.run(
+                    "UPDATE videos SET scene_status='error',scene_error=? WHERE id=?",
+                    (str(exc), v["id"]),
+                )
+            self.setjob(
+                j["id"], status="error", stage="error", error=str(exc), progress=100
+            )
+
+    def _analysis(self, j):
+        v = self.store.one("SELECT * FROM videos WHERE id=?", (j["video_id"],))
+        # Restart recovery reruns a job from the beginning; do not duplicate its
+        # previous partial trace. A new reanalysis job retains earlier traces.
+        self.store.run("DELETE FROM candidate_traces WHERE job_id=?", (j["id"],))
+        self.store.run("DELETE FROM analysis_windows WHERE job_id=?", (j["id"],))
+        path = Path(v["path"])
+        self.store.run(
+            "UPDATE videos SET status='processing',error=NULL WHERE id=?", (v["id"],)
+        )
+        self.setjob(j["id"], stage="normalizing", progress=1)
+        normalized = self.store.media / f"{v['id']}.mp4"
+        if path != normalized:
+            try:
+                temporary = self.store.media / f"{v['id']}.normalizing.mp4"
+                subprocess.run(["ffmpeg", "-y", "-i", str(path), "-map", "0:v:0?", "-map", "0:a?", *_H264_ARGS, str(temporary)],
+                               capture_output=True, check=True)
+                if not temporary.is_file() or not temporary.stat().st_size:
+                    raise RuntimeError("normalization produced no media")
+                temporary.replace(normalized)
+                original = path
+                path = normalized
+                self.store.run(
+                    "UPDATE videos SET path=? WHERE id=?", (str(path), v["id"])
+                )
+                original.unlink(missing_ok=True)
+                v = self.store.one("SELECT * FROM videos WHERE id=?", (v["id"],))
+            except Exception as exc:
+                raise RuntimeError(f"video normalization failed: {exc}") from exc
+        duration = float(v["duration_s"] or self.analyzer.metadata(path))
+        self.store.run("UPDATE videos SET duration_s=? WHERE id=?", (duration, v["id"]))
+        windows = [
+            (round(s, 3), round(min(s + WINDOW_S, duration), 3))
+            for s in _starts(duration)
+        ]
+        self.setjob(j["id"], stage="tracking", progress=5)
+        try:
+            with self.model_lock:
+                track_observations = self.analyzer.track_video(
+                    path, self.store.frames / f"{v['id']}-tracks", duration
+                )
+        except Exception as exc:
+            raise RuntimeError(f"person tracking failed: {exc}") from exc
+        proposed = []
+        scene = self.store.scene(v)
+        capture_context = {"captured_at": v["captured_at"], "timezone": v["timezone"]}
+        if not v["captured_at"] or not scene["approved"]:
+            scene = {**scene, "schedule": None}
+        for n, (start, end) in enumerate(windows):
+            if self.cancelled(j["id"]):
+                self.setjob(
+                    j["id"], status="cancelled", stage="cancelled", progress=100
+                )
+                self.store.run(
+                    "UPDATE videos SET status='cancelled' WHERE id=?", (v["id"],)
+                )
+                return
+            self.setjob(
+                j["id"],
+                stage="sampling",
+                progress=5 + int(80 * n / max(1, len(windows))),
+            )
+            folder = self.store.frames / f"{v['id']}-{n}"
+            model_name = getattr(self.analyzer, "model_name", "unknown")
+            self.store.run(
+                "INSERT OR REPLACE INTO analysis_windows "
+                "(job_id,video_id,window_index,start_s,end_s,frame_count,status,candidate_count,model,config_version) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (j["id"], v["id"], n, start, end, 0, "sampling", 0, model_name, CONFIG_VERSION),
+            )
+            frames = self.analyzer.frames(path, folder, start, end)
+            if not frames:
+                raise RuntimeError(
+                    f"could not sample video window {start:.2f}-{end:.2f}s"
+                )
+            window_tracks = [
+                o for o in track_observations if start <= o["time_s"] <= end
+            ]
+            if FOCUS_VIEW:
+                from .views import context_detail_frames
+                frames = context_detail_frames(frames, window_tracks)
+            self.store.run(
+                "UPDATE analysis_windows SET frame_count=?,status='inference' "
+                "WHERE job_id=? AND window_index=?",
+                (len(frames), j["id"], n),
+            )
+            try:
+                with self.model_lock:
+                    observations = self.analyzer.infer(
+                        frames, start, end, scene, window_tracks, capture_context
+                    )
+            except Exception:
+                self.store.run(
+                    "UPDATE analysis_windows SET status='error' WHERE job_id=? AND window_index=?",
+                    (j["id"], n),
+                )
+                raise
+            if not isinstance(observations, list):
+                raise RuntimeError("model returned malformed event output")
+            self.store.run(
+                "UPDATE analysis_windows SET candidate_count=? WHERE job_id=? AND window_index=?",
+                (len(observations), j["id"], n),
+            )
+            for x in observations:
+                if not isinstance(x, dict):
+                    raise RuntimeError("model returned malformed event")
+                required = ("start_s", "end_s", "action", "description", "evidence", "uncertainty")
+                if any(key not in x for key in required):
+                    raise RuntimeError("model returned an incomplete event")
+                if not isinstance(x["description"], str) or not x["description"].strip():
+                    raise RuntimeError("model returned an event without a description")
+                if (not isinstance(x["evidence"], list) or not x["evidence"] or any(not isinstance(item, str) or not item.strip() for item in x["evidence"])):
+                    raise RuntimeError("model returned invalid event evidence")
+                if not isinstance(x["uncertainty"], str):
+                    raise RuntimeError("model returned invalid event uncertainty")
+                try:
+                    a = max(start, float(x.get("start_s", start)))
+                    b = min(end, float(x.get("end_s", end)))
+                except (TypeError, ValueError) as exc:
+                    raise RuntimeError(
+                        "model returned invalid event timestamps"
+                    ) from exc
+                if not math.isfinite(a) or not math.isfinite(b) or b <= a:
+                    raise RuntimeError("model returned invalid event span")
+                action = str(x.get("action", ""))
+                if action not in {
+                    "climbing",
+                    "boundary_entry",
+                    "access_interaction",
+                    "object_tampering",
+                    "other_observable_event",
+                }:
+                    raise RuntimeError("model returned an invalid action tag")
+                reason = _candidate_rejection_reason(x)
+                self.store.run(
+                    "INSERT INTO candidate_traces VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (uuid.uuid4().hex, j["id"], v["id"], n, a, b, action,
+                     x["description"], _json(x["evidence"]), x["uncertainty"],
+                     "rejected" if reason else "accepted", reason or "", getattr(self.analyzer, "model_name", "unknown"),
+                     CONFIG_VERSION, utcnow()),
+                )
+                if reason:
+                    continue
+                # Tracks provide optional temporal context.  They do not establish
+                # involvement, so only overlapping IDs are listed and descriptions
+                # must remain grounded in the VLM's observable evidence.
+                tracks = sorted(
+                    {o["track_id"] for o in track_observations if a <= o["time_s"] <= b}
+                )
+                proposed.append(
+                    {
+                        "start_s": a,
+                        "end_s": b,
+                        "action": action,
+                        "description": str(x.get("description", ""))[:2000],
+                        "evidence": x.get("evidence", []),
+                        "uncertainty": str(
+                            x.get(
+                                "uncertainty", "Model interpretation may be incomplete."
+                            )
+                        )[:1000],
+                        "track_ids": tracks,
+                    }
+                )
+            self.store.run(
+                "UPDATE analysis_windows SET status='done' WHERE job_id=? AND window_index=?",
+                (j["id"], n),
+            )
+        for event in _merge(proposed):
+            self._save_event(v, event)
+        self.store.run("UPDATE videos SET status='done' WHERE id=?", (v["id"],))
+        self.setjob(j["id"], status="done", stage="done", progress=100)
+
+    def _save_event(self, v, e):
+        eid = uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"behavior:{v['id']}:{e['action'].strip().lower()}:{e['start_s']:.3f}:{e['end_s']:.3f}",
+        ).hex
+        clip = self.store.clips / f"{eid}.mp4"
+        # H.264 compressed 5 sec context, bounded at source limits.
+        start = max(0, e["start_s"] - 2.5)
+        end = min(float(v["duration_s"]), e["end_s"] + 2.5)
+        subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", v["path"], *_H264_ARGS, str(clip)],
+                       capture_output=True, check=True)
+        self.store.insert("events", {
+            "id": eid, "video_id": v["id"], "start_s": e["start_s"], "end_s": e["end_s"], "action": e["action"],
+            "description": e["description"],
+            "evidence": _json(e["evidence"] if isinstance(e["evidence"], list) else []),
+            "uncertainty": e["uncertainty"], "track_ids": _json(e["track_ids"]), "review_status": "unreviewed",
+            "pinned": 0, "correction": "", "clip_path": str(clip),
+            "model": getattr(self.analyzer, "model_name", "unknown"), "config_version": config_version(),
+        }, or_ignore=True)
+        self.store.insert("outbox", {
+            "id": uuid.uuid4().hex, "event_id": eid, "created_at": utcnow(),
+            "status": "pending_integration", "action": e["action"],
+        }, or_ignore=True)
+
+
+def _starts(duration):
+    if duration <= WINDOW_S:
+        return [0.0]
+    x = 0.0
+    out = []
+    while x < duration:
+        out.append(x)
+        if x + WINDOW_S >= duration:
+            break
+        x += STRIDE_S
+    return out
+
+
+def _has_non_routine_evidence(event: dict) -> bool:
+    return _candidate_rejection_reason(event) is None
+
+
+def _candidate_rejection_reason(event: dict) -> str | None:
+    """Require an observable action, not a model label for ordinary presence.
+
+    This is a conservative alert gate, not a classifier. It cannot establish
+    intent or recover a missed action; novel actions need human review and an
+    explicit evidence rule before they are allowed to create notifications.
+    """
+    action = event["action"]
+    words = " ".join([event["description"], *event["evidence"]]).lower()
+    force = r"\b(?:pry|pries|pried|prying|break|breaking|broke|smash\w*|damag\w*|strik\w*|struck|forc\w*|cut\w*|shatter\w*)\b"
+    if action == "climbing":
+        return None
+    if action == "boundary_entry":
+        barrier = re.search(r"\b(?:fence|wall|barrier|window|gate)\b", words)
+        crossing = re.search(r"\b(?:cross\w*|climb\w*|vault\w*|crawl\w*|squeez\w*|(?:pass\w*|enter\w*) (?:over|through))\b", words)
+        return None if barrier and crossing else "no_visible_barrier_crossing"
+    if action == "access_interaction":
+        access = re.search(r"\b(?:door|window|gate|lock|fence|vehicle|car|van|truck)\b", words)
+        repeated = re.search(r"\b(?:repeated\w*|multiple|several)\b.{0,35}\b(?:pull\w*|push\w*|attempt\w*|try|tries|tried|trying)\b", words)
+        return None if access and (re.search(force, words) or repeated) else "no_forceful_access_attempt"
+    if action == "object_tampering":
+        return None if re.search(force, words) else "no_visible_object_damage"
+    if action == "other_observable_event":
+        return None if re.search(r"\b(?:fell|fall\w*|collaps\w*|punch\w*|kick\w*|fight\w*|struck|drag\w*)\b", words) else "no_specific_physical_incident"
+    return "unsupported_action"
+
+
+def _merge(events, gap=None):
+    gap = MERGE_GAP_S if gap is None else gap
+    out = []
+    for e in sorted(events, key=lambda x: (x["action"].lower(), x["start_s"])):
+        prev = next(
+            (
+                x
+                for x in reversed(out)
+                if x["action"].lower() == e["action"].lower()
+                and e["start_s"] <= x["end_s"] + gap
+            ),
+            None,
+        )
+        if prev:
+            prev["end_s"] = max(prev["end_s"], e["end_s"])
+            prev["track_ids"] = sorted(set(prev["track_ids"] + e["track_ids"]))
+            prev["evidence"] = (prev["evidence"] + e["evidence"])[:20]
+        else:
+            out.append(e)
+    return sorted(out, key=lambda x: x["start_s"])

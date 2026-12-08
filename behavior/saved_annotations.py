@@ -136,7 +136,7 @@ def register_saved_annotations(app, store):
             if store.one("SELECT count(*) AS n FROM jobs WHERE status IN ('queued','processing')")['n']>=8:
                 return jsonify(error='Analysis queue is full'),429
             now=datetime.now(timezone.utc).isoformat();jid=uuid.uuid4().hex
-            store.run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',(jid,vid,'annotations','queued',0,'queued',None,now,now,0))
+            store.run('INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)',(jid,vid,'annotations','queued',0,'queued',None,now,now,0))
         return jsonify({'job':store.job(store.one('SELECT * FROM jobs WHERE id=?',(jid,)))}),202
 
     app.register_blueprint(bp)

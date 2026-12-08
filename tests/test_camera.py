@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from behavior import Store, create_app
+from behavior.common import job_row, video_row
 from behavior.capture import CameraAdmissionFull, CameraQueue, CameraQueueLimits
 
 
@@ -130,8 +131,8 @@ class CameraTests(unittest.TestCase):
 
         def admit(n):
             vid, job = f"v{n}", f"j{n}"
-            video = (vid, "camera.webm", "now", None, None, 8.0, "queued", None, str(self.temp / vid), None, "empty", 0, "[]", None, None, 0)
-            analysis = (job, vid, "analysis", "queued", 0, "queued", None, "now", "now", 0)
+            video = video_row(vid, "camera.webm", "now", duration=8.0, status="queued", path=str(self.temp / vid), frame_path=None)
+            analysis = job_row(job, vid, "now")
             barrier.wait()
             try:
                 queue.admit(video=video, job=analysis, camera_id=self.camera_a, session_id=self.session, chunk_id=f"chunk_{n}abcdefghi", received_at="2026-01-01T00:00:00Z")
@@ -182,8 +183,8 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(self.store.one("SELECT count(*) FROM jobs")[0], 1)
 
     def test_oversized_camera_chunk_leaves_no_durable_source(self):
-        with patch("behavior.MAX_CAMERA_CHUNK_BYTES", 4), patch(
-            "behavior.MAX_CAMERA_MULTIPART_OVERHEAD_BYTES", 0
+        with patch("behavior.routes_review.MAX_CAMERA_CHUNK_BYTES", 4), patch(
+            "behavior.routes_review.MAX_CAMERA_MULTIPART_OVERHEAD_BYTES", 0
         ):
             response = self.chunk(self.camera_a, chunk_id="chunk_iiiiiii12345678")
         self.assertEqual(response.status_code, 413)

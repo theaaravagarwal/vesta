@@ -13,6 +13,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
+from .common import insert_row
+
 
 CAMERA_ID = re.compile(r"^cam_[A-Za-z0-9_-]{8,64}$")
 SESSION_ID = re.compile(r"^sess_[A-Za-z0-9_-]{8,64}$")
@@ -76,8 +78,8 @@ class CameraQueue:
     def admit(
         self,
         *,
-        video: tuple,
-        job: tuple,
+        video: dict,
+        job: dict,
         camera_id: str,
         session_id: str,
         chunk_id: str,
@@ -113,16 +115,16 @@ class CameraQueue:
                 if camera_count >= self.limits.per_camera_pending:
                     self._record_error(conn, camera_id, session_id, received_at, "This camera queue is at capacity")
                     raise CameraAdmissionFull("camera", self.limits.retry_after_s)
-                conn.execute("INSERT INTO videos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", video)
-                conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)", job)
+                insert_row(conn, "videos", video)
+                insert_row(conn, "jobs", job)
                 conn.execute(
                     "INSERT INTO video_sources (video_id,source_kind,camera_id,capture_session_id) VALUES (?,?,?,?)",
-                    (video[0], "browser_camera", camera_id, session_id),
+                    (video["id"], "browser_camera", camera_id, session_id),
                 )
                 conn.execute(
                     "INSERT INTO camera_chunk_receipts "
                     "(camera_id,capture_session_id,chunk_id,video_id,job_id,received_at) VALUES (?,?,?,?,?,?)",
-                    (camera_id, session_id, chunk_id, video[0], job[0], received_at),
+                    (camera_id, session_id, chunk_id, video["id"], job["id"], received_at),
                 )
                 conn.execute(
                     "INSERT INTO camera_sources (camera_id,created_at,last_received_at,last_error,last_session_id) "
@@ -131,7 +133,7 @@ class CameraQueue:
                     (camera_id, received_at, received_at, None, session_id),
                 )
                 conn.commit()
-                return video[0], job[0], False
+                return video["id"], job["id"], False
             except CameraAdmissionFull:
                 # The rejected receipt is itself useful camera health data.
                 conn.commit()

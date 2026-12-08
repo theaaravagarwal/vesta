@@ -27,7 +27,13 @@ except ImportError:  # pragma: no cover - import style only
     from evaluation.metrics import score
 
 ROOT = Path(__file__).resolve().parents[1]
-HASHED_SOURCES = ("behavior/__init__.py", "behavior/views.py", "evaluation/metrics.py")
+HASHED_SOURCES = (
+    "behavior/__init__.py",
+    "behavior/analyzer.py",
+    "behavior/worker.py",
+    "behavior/views.py",
+    "evaluation/metrics.py",
+)
 
 
 def _command(args: list[str]) -> str | None:

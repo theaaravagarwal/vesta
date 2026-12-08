@@ -1,0 +1,374 @@
+"""Temporal analysis: frame sampling, YOLO tracking and VLM prompting."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+from pathlib import Path
+
+
+from .common import _valid_scene, _json
+
+
+WINDOW_S, STRIDE_S, SAMPLE_FPS = 8.0, 4.0, 2.0
+EVENT_POLICY = os.getenv("BEHAVIOR_EVENT_POLICY", "baseline")
+if EVENT_POLICY not in {"baseline", "observable-v3"}:
+    raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
+
+
+class TemporalAnalyzer:
+    """Production analyzer. It samples every window before optional tracking."""
+
+    model_name = os.getenv("BEHAVIOR_VLM_MODEL", "qwen2.5vl:3b")
+    base_url = os.getenv(
+        "BEHAVIOR_VLM_BASE_URL", os.getenv("LLAMACPP_BASE_URL", "http://127.0.0.1:8078")
+    ).rstrip("/")
+
+    @staticmethod
+    def _request_timeout_s() -> float:
+        """Read the finite event-request deadline without changing service state."""
+        raw = os.getenv("BEHAVIOR_EVENT_REQUEST_TIMEOUT_S", "180")
+        try:
+            timeout = float(raw)
+        except ValueError as exc:
+            raise RuntimeError("BEHAVIOR_EVENT_REQUEST_TIMEOUT_S must be a number") from exc
+        if not 1 <= timeout <= 240:
+            raise RuntimeError("BEHAVIOR_EVENT_REQUEST_TIMEOUT_S must be between 1 and 240")
+        return timeout
+
+    def _request_events(self, payload: dict, token_budget: int, attempt: int) -> tuple[dict, str, str]:
+        """Issue one structured request and retain only safe diagnostic metadata."""
+        import urllib.error
+        import urllib.request
+
+        request_payload = {**payload, "max_tokens": token_budget}
+        req = urllib.request.Request(
+            self.base_url + "/v1/chat/completions",
+            data=_json(request_payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        timeout = self._request_timeout_s()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                data = json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(
+                f"event model request failed (attempt={attempt}, model={self.model_name}, "
+                f"http_status={exc.code}, finish_reason=unavailable): HTTP {exc.code}"
+            ) from exc
+        except Exception as exc:
+            raise RuntimeError(
+                f"event model request failed (attempt={attempt}, model={self.model_name}, "
+                f"request_timeout_s={timeout:g}, finish_reason=unavailable): {exc}"
+            ) from exc
+        model = str(data.get("model") or self.model_name) if isinstance(data, dict) else self.model_name
+        try:
+            choice = data["choices"][0]
+            finish_reason = str(choice.get("finish_reason") or "unknown")
+            content = choice["message"]["content"]
+        except Exception as exc:
+            raise RuntimeError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason=unknown): malformed response"
+            ) from exc
+        if finish_reason == "length":
+            return {}, finish_reason, model
+        try:
+            parsed = json.loads(content) if isinstance(content, str) else content
+        except Exception as exc:
+            raise RuntimeError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): malformed JSON"
+            ) from exc
+        return parsed, finish_reason, model
+
+    @staticmethod
+    def _validate_event_output(parsed: object) -> list[dict]:
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("events"), list):
+            raise ValueError("events must be an array")
+        events = parsed["events"]
+        if len(events) > 4:
+            raise ValueError("too many events")
+        allowed_actions = {"climbing", "boundary_entry", "access_interaction", "object_tampering", "other_observable_event"}
+        for event in events:
+            if not isinstance(event, dict) or set(event) != {"start_s", "end_s", "action", "description", "evidence", "uncertainty"}:
+                raise ValueError("invalid event fields")
+            if event["action"] not in allowed_actions or not isinstance(event["description"], str) or not 1 <= len(event["description"]) <= 240:
+                raise ValueError("invalid event action or description")
+            if not isinstance(event["uncertainty"], str) or len(event["uncertainty"]) > 240:
+                raise ValueError("invalid uncertainty")
+            evidence = event["evidence"]
+            if not isinstance(evidence, list) or not 1 <= len(evidence) <= 3 or any(not isinstance(item, str) or not 1 <= len(item) <= 160 for item in evidence):
+                raise ValueError("invalid evidence")
+        return events
+
+    def metadata(self, path: Path) -> float:
+        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+                           capture_output=True, text=True, check=True)
+        return float(p.stdout.strip())
+
+    def frames(self, path: Path, out: Path, start: float, end: float) -> list[Path]:
+        out.mkdir(parents=True, exist_ok=True)
+        # timestamps are encoded in filenames and generated chronologically.
+        subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", str(path),
+                        "-vf", f"fps={SAMPLE_FPS},scale='min(768,iw)':-2", str(out / "%06d.jpg")],
+                       capture_output=True, check=True)
+        return sorted(out.glob("*.jpg"))
+
+    def track_video(self, path: Path, out: Path, duration: float) -> list[dict]:
+        """Decode at 5 fps on CPU, then retain ByteTrack state for this video."""
+        import cv2
+        from ultralytics import YOLO
+
+        model_path = Path(
+            os.getenv(
+                "BEHAVIOR_YOLO_MODEL",
+                str(
+                    Path(__file__).resolve().parent.parent
+                    / "person-detect"
+                    / "yolo26s.pt"
+                ),
+            )
+        )
+        if not model_path.is_file():
+            raise RuntimeError(f"configured person model is unavailable: {model_path}")
+        require_gpu = os.getenv("REQUIRE_GPU", "1").strip().lower() not in {
+            "0",
+            "false",
+            "no",
+        }
+        if require_gpu:
+            import torch
+
+            if not torch.cuda.is_available():
+                raise RuntimeError(
+                    "GPU is required for person tracking but CUDA is unavailable"
+                )
+        device = os.getenv("BEHAVIOR_YOLO_DEVICE", "cuda:0" if require_gpu else "cpu")
+        model = YOLO(model_path)  # one worker owns both model and a per-video tracker.
+        cap = cv2.VideoCapture(str(path))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        step = max(1, round(fps / 5))
+        index = 0
+        out.mkdir(parents=True, exist_ok=True)
+        samples = []
+        try:
+            while True:
+                ok, image = cap.read()
+                if not ok:
+                    break
+                if index % step == 0:
+                    frame = out / f"track-{index:08d}.jpg"
+                    if not cv2.imwrite(str(frame), image):
+                        raise RuntimeError("could not prepare tracking frame")
+                    samples.append((index / fps, frame))
+                index += 1
+        finally:
+            cap.release()
+        if not samples:
+            raise RuntimeError("video decode produced no tracking frames")
+        observations = []
+        for stamp, frame in samples:
+            rs = model.track(
+                str(frame),
+                persist=True,
+                tracker="bytetrack.yaml",
+                classes=[0],
+                verbose=False,
+                device=device,
+            )
+            if not rs or rs[0].boxes.id is None:
+                continue
+            ids = rs[0].boxes.id.tolist()
+            boxes = rs[0].boxes.xyxy.tolist()
+            observations.extend(
+                {
+                    "time_s": stamp,
+                    "track_id": str(int(i)),
+                    "box": [round(float(v), 1) for v in b],
+                    "normalized_box": [round(float(v) / (rs[0].orig_shape[1] if k % 2 == 0 else rs[0].orig_shape[0]), 6) for k, v in enumerate(b)],
+                }
+                for i, b in zip(ids, boxes)
+            )
+        return observations
+
+    def infer(
+        self,
+        frames: list[Path],
+        start: float,
+        end: float,
+        scene: dict,
+        tracks: list[dict] | None = None,
+        capture_context: dict | None = None,
+    ) -> list[dict]:
+        import urllib.request
+
+        timestamps = [round(start + i / SAMPLE_FPS, 3) for i in range(len(frames))]
+        images = []
+        for stamp, f in zip(timestamps, frames):
+            images.append({"type": "text", "text": f"Frame timestamp: {stamp:.3f}s"})
+            images.append(
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": "data:image/jpeg;base64,"
+                        + base64.b64encode(f.read_bytes()).decode()
+                    },
+                }
+            )
+        focus_note = (
+            "Each image has two panels of the SAME moment: full scene LEFT, enlarged detail RIGHT. These are not two people or two cameras. "
+            if frames and frames[0].stem.endswith("-focus") else ""
+        )
+        if EVENT_POLICY == "observable-v3":
+            prompt = (
+                "Review the chronological frames for observable physical actions, using the supplied timestamps. "
+                + focus_note
+                + "Compare changes across frames. Return at most four concise events, one per continuous action. "
+                "Action definitions: climbing = lifting the body onto or over a wall/fence/obstacle or climbing through a window; ordinary stairs are not climbing. "
+                "boundary_entry = visibly passing through a window or over/through an unusual barrier; routine door entry is not a candidate. "
+                "access_interaction = repeated forceful pulls, pushes or attempts at a closed access point; simply opening/closing a door is not enough. "
+                "object_tampering = visible striking, prying, cutting or damaging an object; merely touching or standing beside it is not enough. "
+                "other_observable_event = another concrete non-routine physical action such as a fall or physical conflict, described specifically. "
+                "Standing, walking, talking, gathering, ordinary cart pushing, carrying items and routine vehicle interaction must not create events by themselves. "
+                "For each event give first and last supporting timestamps, the specific physical action, and one to three distinct observations with timestamps. "
+                "Do not infer identity, intent, guilt, authorization or traits from appearance. Uncertainty about intent does not erase a visible action: describe the action and state what cannot be determined. "
+                "If no qualifying physical action is visible, return exactly {\"events\":[]}. Never emit a placeholder, generic person-presence alert or speculation without visible evidence. "
+                f"Frame timestamps: {timestamps}. Window: {start:.2f}-{end:.2f}s. "
+                f"Approved scene context (advisory, not proof): {_json(scene)}. "
+                f"Capture context: {_json(capture_context or {})}. Mention a schedule only when explicitly supplied."
+            )
+        else:
+            prompt = (
+                "Review this chronological 8-second video window. "
+                + focus_note
+                + "Frames are ordered and correspond to these exact video timestamps: "
+                f"{timestamps}. Create events only for concrete non-routine candidate behaviors worth human review: climbing, unusual boundary entry, repeated access interaction, possible object tampering, or another specifically observable non-routine action. "
+                    "Routine walking, gathering, or carrying tools alone must produce an empty events list. Use action only from climbing, boundary_entry, access_interaction, object_tampering, other_observable_event. "
+                    "Do not label criminality. Keep an observable candidate event when its interpretation is uncertain and explain that uncertainty. Mention after-hours only when capture context supplies an approved schedule. "
+                    "For no qualifying observation, return exactly {\"events\":[]}; never create a placeholder event. "
+                "Do not infer identity, intent, guilt, danger, or clothing-based traits. Geometry is advisory, not proof. "
+                "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when uncertain. "
+                f"Window is {start:.2f}-{end:.2f}s; scene context: {_json(scene)}; "
+                f"optional person-track observations (not evidence of involvement): {_json((tracks or [])[:80])}; capture context: {_json(capture_context or {})}"
+            )
+        event_schema = {
+            "type": "object", "required": ["events"], "additionalProperties": False,
+            "properties": {"events": {"type": "array", "items": {
+                "type": "object", "required": ["start_s", "end_s", "action", "description", "evidence", "uncertainty"], "additionalProperties": False,
+                "properties": {"start_s": {"type": "number"}, "end_s": {"type": "number"}, "action": {"type": "string", "enum": ["climbing", "boundary_entry", "access_interaction", "object_tampering", "other_observable_event"]}, "description": {"type": "string", "minLength": 1}, "evidence": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "uncertainty": {"type": "string"}}
+            }}}
+        }
+        event_item = event_schema["properties"]["events"]["items"]
+        event_schema["properties"]["events"]["maxItems"] = 4
+        event_item["properties"]["description"]["maxLength"] = 240
+        event_item["properties"]["evidence"]["maxItems"] = 3
+        event_item["properties"]["evidence"]["items"]["maxLength"] = 160
+        event_item["properties"]["uncertainty"]["maxLength"] = 240
+        payload = (
+            {
+                "model": self.model_name,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [{"type": "text", "text": prompt}, *images],
+                    }
+                ],
+                "temperature": 0.0 if EVENT_POLICY == "observable-v3" else 0.1,
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "behavior_events",
+                        "strict": True,
+                        "schema": event_schema,
+                    },
+                },
+            }
+        )
+        initial = min(4096, max(1, int(os.getenv("BEHAVIOR_EVENT_MAX_TOKENS", "1536"))))
+        retry = min(4096, max(initial, int(os.getenv("BEHAVIOR_EVENT_RETRY_MAX_TOKENS", "3072"))))
+        for attempt, budget in enumerate((initial, retry), 1):
+            parsed, finish_reason, model = self._request_events(payload, budget, attempt)
+            if finish_reason == "length":
+                if attempt == 2:
+                    raise RuntimeError(f"event model response failed (attempt=2, model={model}, finish_reason=length): output truncated after retry")
+                import logging
+                logging.getLogger(__name__).warning("Retrying truncated event response: model=%s attempt=%s budget=%s", model, attempt, budget)
+                continue
+            try:
+                return self._validate_event_output(parsed)
+            except ValueError as exc:
+                raise RuntimeError(f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): {exc}") from exc
+        raise RuntimeError(f"event model response failed (attempt=2, model={self.model_name}, finish_reason=length): output truncated after retry")
+
+    def suggest_scene(self, frame: Path) -> list[dict]:
+        """Ask the same local VLM for editable, explicitly uncertain proposals."""
+        import urllib.request
+
+        if not frame.is_file():
+            raise RuntimeError("Representative frame is unavailable")
+        image = (
+            "data:image/jpeg;base64," + base64.b64encode(frame.read_bytes()).decode()
+        )
+        text = (
+            "Suggest visible scene regions from this frame only. Do not claim boundaries are exact. "
+            "Return JSON {regions:[{id,label,kind,points:[[x,y],...]}]}; x/y must be normalized 0..1, "
+            "kind must be fence, entrance, restricted, or other, each polygon has at least 3 points. "
+            "For no reliable region return exactly {\"regions\":[]}. An illustrative valid region is "
+            "{\"id\":\"entrance-1\",\"label\":\"visible entrance\",\"kind\":\"entrance\",\"points\":[[0.1,0.2],[0.3,0.2],[0.3,0.5]]}. "
+            "These are unapproved editable proposals."
+        )
+        scene_schema = {
+            "type": "object",
+            "required": ["regions"],
+            "additionalProperties": False,
+            "properties": {
+                "regions": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "type": "object",
+                        "required": ["id", "label", "kind", "points"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "id": {"type": "string", "minLength": 1, "maxLength": 80},
+                            "label": {"type": "string", "minLength": 1, "maxLength": 120},
+                            "kind": {"type": "string", "enum": ["fence", "entrance", "restricted", "other"]},
+                            "points": {"type": "array", "minItems": 3, "maxItems": 32, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1}}},
+                        },
+                    },
+                }
+            },
+        }
+        body = _json(
+            {
+                "model": self.model_name,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": text},
+                            {"type": "image_url", "image_url": {"url": image}},
+                        ],
+                    }
+                ],
+                "temperature": 0.1,
+                "max_tokens": int(os.getenv("BEHAVIOR_SCENE_MAX_TOKENS", "512")),
+                "response_format": {"type": "json_schema", "json_schema": {"name": "scene_regions", "strict": True, "schema": scene_schema}},
+            }
+        ).encode()
+        req = urllib.request.Request(
+            self.base_url + "/v1/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=180) as response:
+            data = json.loads(response.read())
+        raw = data["choices"][0]["message"]["content"]
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("regions"), list):
+            raise RuntimeError("model returned malformed scene output")
+        regions = parsed["regions"]
+        _valid_scene({"approved": False, "regions": regions, "schedule": None})
+        return regions
+

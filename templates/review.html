@@ -1,87 +1,374 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>Vesta review</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="{{ url_for('static', filename='review.css') }}">
-</head>
-<body>
-  <a class="skip-link" href="#workspace">Skip to main workspace</a>
-  <header class="topbar">
-    <a class="brand" href="/review" aria-label="Vesta review home"><span class="brand-mark" aria-hidden="true">V</span><span>Vesta</span><span class="brand-divider">/</span><span class="brand-context">Review</span></a>
-    <nav class="workspace-nav" aria-label="Workspace">
-      <button type="button" class="workspace-tab" data-view="monitor" aria-controls="monitor-panel" aria-selected="true">Monitor</button>
-      <button type="button" class="workspace-tab" data-view="review" aria-controls="review-panel" aria-selected="false">Review</button>
-      <button type="button" class="workspace-tab" data-view="test" aria-controls="test-panel" aria-selected="false">Test</button>
-      <button type="button" class="workspace-tab" data-view="setup" aria-controls="setup-panel" aria-selected="false">Camera setup</button>
-      <a class="workspace-tab workspace-link" href="/benchmarks">Benchmarks</a>
-    </nav>
-    <div class="system-state" id="system-state" aria-live="polite"><span class="state-dot" aria-hidden="true"></span><span>Checking review service…</span></div>
-  </header>
-  <main class="app-shell" id="workspace">
-    <section class="workspace-panel monitor-workspace" id="monitor-panel" data-workspace="monitor" aria-labelledby="monitor-title">
-      <div class="workspace-heading"><div><p class="eyebrow">Boundary review</p><h1 id="monitor-title">Monitor</h1><p>Current collector state and the latest available frame. A missing frame or status does not indicate a clear scene.</p></div><div class="monitor-actions"><button class="button secondary" id="monitor-refresh" type="button">Refresh</button><button class="button primary" id="collector-start" type="button" disabled>Start collector</button><button class="button danger ghost" id="collector-stop" type="button" disabled>Stop collector</button></div></div>
-      <section class="monitor-grid" aria-live="polite"><article class="preview-card"><div class="card-heading"><div><h2 id="monitor-camera-name">No camera selected</h2><p id="monitor-preview-copy">Choose a configured camera to inspect its available preview.</p></div><span class="badge muted" id="collector-state">Unavailable</span></div><div class="monitor-preview" id="monitor-preview"><p id="monitor-frame-empty">Camera state is not available.</p></div><dl class="monitor-facts"><div><dt>Evidence source</dt><dd id="monitor-source-kind">Unknown</dd></div><div><dt>Last frame</dt><dd id="monitor-last-frame">Unknown</dd></div><div><dt>View validity</dt><dd id="monitor-view-validity">Unknown</dd></div></dl></article><article class="status-card"><h2>Collector status</h2><dl class="status-list"><div><dt>State</dt><dd id="collector-health">Unavailable</dd></div><div><dt>Session</dt><dd id="collector-session">Unknown</dd></div><div><dt>Reason</dt><dd id="collector-reason">No camera status has been loaded.</dd></div></dl><dl class="status-list replay-metrics" id="replay-metrics" hidden><div><dt>Media time</dt><dd id="replay-media-time">Unknown</dd></div><div><dt>Read / dropped frames</dt><dd id="replay-frame-counts">Unknown</dd></div><div><dt>Evidence / partial</dt><dd id="replay-evidence-counts">Unknown</dd></div></dl><p class="quiet" id="monitor-source-note">Collection runs where the configured RTSP source is reachable. Browser controls do not open a remote webcam.</p></article></section><section class="monitor-alerts" aria-labelledby="monitor-alerts-title"><div class="section-heading"><div><h2 id="monitor-alerts-title">Latest candidates</h2><p>Only candidate evidence supplied by this camera is shown.</p></div><button type="button" class="button secondary" data-open-review>Open full inbox</button></div><div id="monitor-events" class="event-list"><p class="event-empty">No candidate events are available.</p></div></section>
-    </section>
-
-    <section class="workspace-panel review-workspace" id="review-panel" data-workspace="review" aria-label="Evidence review" hidden>
-    <aside class="video-rail" aria-label="Video library">
-      <div class="rail-head"><div><h1>Review queue</h1><p id="video-count">Loading videos…</p></div></div>
-      <form id="upload-form" class="upload-panel">
-        <label class="file-drop" for="video-file"><input id="video-file" name="video" type="file" accept="video/*" required><span class="upload-icon" aria-hidden="true"></span><strong>Choose a video</strong><small>Video is uploaded for review.</small></label>
-        <label class="field-label" for="captured-at">Capture time <span>optional</span></label>
-        <input id="captured-at" name="captured_at" type="text" inputmode="text" placeholder="2026-09-15T19:00:00-07:00" autocomplete="off">
-        <label class="field-label" for="timezone">Time zone <span>optional</span></label>
-        <input id="timezone" name="timezone" type="text" placeholder="e.g. America/Los_Angeles" autocomplete="off">
-        <button class="button primary full" type="submit" id="upload-submit">Upload and analyze</button>
-        <p class="form-note" id="capture-note">Leave capture time blank when it is unknown.</p>
-      </form>
-      <div class="video-list" id="video-list" aria-live="polite"></div>
-    </aside>
-
-    <section class="review-stage" aria-label="Evidence review">
-      <div class="storage-banner" id="storage-banner" hidden><span class="banner-icon" aria-hidden="true"></span><p id="storage-copy"></p></div>
-      <div class="empty-stage" id="empty-stage"><div class="empty-mark" aria-hidden="true">V</div><h2>Start with a video</h2><p>Upload a recording to create a reviewable source, analysis job, and evidence timeline.</p></div>
-      <div class="detail-stage" id="detail-stage" hidden>
-        <div class="detail-head"><div><p class="filename" id="video-name"></p><p class="video-meta" id="video-meta"></p></div><div class="detail-actions"><a class="button secondary" id="annotated-review-link" hidden>Annotated replay</a><button class="button secondary" id="reanalyze-button" type="button">Reanalyze</button><button class="button danger ghost" id="cancel-button" type="button" hidden>Cancel analysis</button></div></div>
-        <section class="job-panel" id="job-panel" hidden aria-live="polite"><div class="job-copy"><strong id="job-title">Analysis queued</strong><span id="job-stage"></span></div><div class="progress-track"><div id="job-progress" class="progress-bar"></div></div><span id="job-percent" class="progress-percent"></span><p class="job-error" id="job-error" hidden></p></section>
-        <div class="video-frame">
-          <video id="source-video" controls preload="metadata" playsinline></video>
-          <div id="video-unavailable" class="video-unavailable" hidden><p>Source video is unavailable.</p><span id="video-unavailable-detail"></span></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Vesta review</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='review.css') }}" />
+  </head>
+  <body>
+    <a class="skip-link" href="#workspace">Skip to main workspace</a>
+    <header class="topbar">
+      <a class="brand" href="/review" aria-label="Vesta review home"><span class="brand-mark" aria-hidden="true">V</span><span>Vesta</span><span class="brand-divider">/</span><span class="brand-context">Review</span></a>
+      <nav class="workspace-nav" aria-label="Workspace">
+        <button type="button" class="workspace-tab" data-view="monitor" aria-controls="monitor-panel" aria-selected="true">Monitor</button>
+        <button type="button" class="workspace-tab" data-view="review" aria-controls="review-panel" aria-selected="false">Review</button>
+        <button type="button" class="workspace-tab" data-view="test" aria-controls="test-panel" aria-selected="false">Test</button>
+        <button type="button" class="workspace-tab" data-view="setup" aria-controls="setup-panel" aria-selected="false">Camera setup</button>
+        <a class="workspace-tab workspace-link" href="/benchmarks">Benchmarks</a>
+      </nav>
+      <div class="system-state" id="system-state" aria-live="polite"><span class="state-dot" aria-hidden="true"></span><span>Checking review service…</span></div>
+    </header>
+    <main class="app-shell" id="workspace">
+      <section class="workspace-panel monitor-workspace" id="monitor-panel" data-workspace="monitor" aria-labelledby="monitor-title">
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">Boundary review</p>
+            <h1 id="monitor-title">Monitor</h1>
+            <p>Current collector state and the latest available frame. A missing frame or status does not indicate a clear scene.</p>
+          </div>
+          <div class="monitor-actions"><button class="button secondary" id="monitor-refresh" type="button">Refresh</button><button class="button primary" id="collector-start" type="button" disabled>Start collector</button><button class="button danger ghost" id="collector-stop" type="button" disabled>Stop collector</button></div>
         </div>
-        <section class="timeline-section" aria-labelledby="timeline-heading"><div class="section-heading"><div><h2 id="timeline-heading">Event timeline</h2><p id="timeline-hint">Candidate events appear here after analysis.</p></div><span id="timeline-duration" class="duration-label"></span></div><div id="timeline" class="timeline" role="list" aria-label="Event timeline"></div></section>
-        <section class="event-section" aria-labelledby="events-heading"><div class="section-heading"><div><h2 id="events-heading">Candidate events</h2><p>Review each candidate against the source and its evidence clip.</p></div></div><div id="event-list" class="event-list" aria-live="polite"></div></section>
-      </div>
-    </section>
+        <section class="monitor-grid" aria-live="polite">
+          <article class="preview-card">
+            <div class="card-heading">
+              <div>
+                <h2 id="monitor-camera-name">No camera selected</h2>
+                <p id="monitor-preview-copy">Choose a configured camera to inspect its available preview.</p>
+              </div>
+              <span class="badge muted" id="collector-state">Unavailable</span>
+            </div>
+            <div class="monitor-preview" id="monitor-preview"><p id="monitor-frame-empty">Camera state is not available.</p></div>
+            <dl class="monitor-facts">
+              <div>
+                <dt>Evidence source</dt>
+                <dd id="monitor-source-kind">Unknown</dd>
+              </div>
+              <div>
+                <dt>Last frame</dt>
+                <dd id="monitor-last-frame">Unknown</dd>
+              </div>
+              <div>
+                <dt>View validity</dt>
+                <dd id="monitor-view-validity">Unknown</dd>
+              </div>
+            </dl>
+          </article>
+          <article class="status-card">
+            <h2>Collector status</h2>
+            <dl class="status-list">
+              <div>
+                <dt>State</dt>
+                <dd id="collector-health">Unavailable</dd>
+              </div>
+              <div>
+                <dt>Session</dt>
+                <dd id="collector-session">Unknown</dd>
+              </div>
+              <div>
+                <dt>Reason</dt>
+                <dd id="collector-reason">No camera status has been loaded.</dd>
+              </div>
+            </dl>
+            <dl class="status-list replay-metrics" id="replay-metrics" hidden>
+              <div>
+                <dt>Media time</dt>
+                <dd id="replay-media-time">Unknown</dd>
+              </div>
+              <div>
+                <dt>Read / dropped frames</dt>
+                <dd id="replay-frame-counts">Unknown</dd>
+              </div>
+              <div>
+                <dt>Evidence / partial</dt>
+                <dd id="replay-evidence-counts">Unknown</dd>
+              </div>
+            </dl>
+            <p class="quiet" id="monitor-source-note">Collection runs where the configured RTSP source is reachable. Browser controls do not open a remote webcam.</p>
+          </article>
+        </section>
+        <section class="monitor-alerts" aria-labelledby="monitor-alerts-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="monitor-alerts-title">Latest candidates</h2>
+              <p>Only candidate evidence supplied by this camera is shown.</p>
+            </div>
+            <button type="button" class="button secondary" data-open-review>Open full inbox</button>
+          </div>
+          <div id="monitor-events" class="event-list"><p class="event-empty">No candidate events are available.</p></div>
+        </section>
+      </section>
 
-    <aside class="context-rail" aria-label="Scene context and notifications">
-      <section class="context-card" id="scene-card"><div class="card-heading"><div><h2>Scene context</h2><p id="scene-status">Select a video to annotate its scene.</p></div><span id="scene-badge" class="badge muted">No video</span></div><div class="scene-empty" id="scene-empty">Scene context is advisory. It does not establish that a boundary was crossed.</div><div id="scene-editor" hidden>
-        <div class="annotator"><img id="scene-frame" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='%23171a18'/%3E%3C/svg%3E" alt="Representative video frame for drawing scene regions"><svg id="scene-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-label="Scene region editor"></svg><div id="scene-handles" class="scene-handles"></div></div>
-        <div class="scene-toolbar"><button id="suggest-scene" class="button secondary" type="button">Suggest regions</button><button id="new-region" class="button secondary" type="button">Add region</button><button id="redraw-region" class="button secondary" type="button" disabled>Redraw</button></div>
-        <div id="scene-suggestion-message" class="inline-message" hidden></div>
-        <div id="region-list" class="region-list"></div>
-        <fieldset class="schedule-fields"><legend>Schedule <span>optional</span></legend><p id="schedule-guidance">A schedule is optional and is never inferred.</p><label><input id="schedule-enable" type="checkbox"> Add a schedule</label><div id="schedule-inputs" class="schedule-inputs" hidden><label>Start<input id="schedule-start" type="time"></label><label>End<input id="schedule-end" type="time"></label><label>Time zone<input id="schedule-timezone" type="text" placeholder="America/Los_Angeles"></label></div></fieldset>
-        <button id="save-scene" class="button primary full" type="button">Approve scene context</button>
-      </div></section>
-      <section class="context-card outbox-card"><div class="card-heading"><div><h2>Notification outbox</h2><p>Items wait here until an integration is connected.</p></div></div><div id="outbox-list" class="outbox-list"><p class="quiet">Checking outbox…</p></div></section>
-    </aside>
-    </section>
+      <section class="workspace-panel review-workspace" id="review-panel" data-workspace="review" aria-label="Evidence review" hidden>
+        <aside class="video-rail" aria-label="Video library">
+          <div class="rail-head">
+            <div>
+              <h1>Review queue</h1>
+              <p id="video-count">Loading videos…</p>
+            </div>
+          </div>
+          <form id="upload-form" class="upload-panel">
+            <label class="file-drop" for="video-file"><input id="video-file" name="video" type="file" accept="video/*" required /><span class="upload-icon" aria-hidden="true"></span><strong>Choose a video</strong><small>Video is uploaded for review.</small></label>
+            <label class="field-label" for="captured-at">Capture time <span>optional</span></label>
+            <input id="captured-at" name="captured_at" type="text" inputmode="text" placeholder="2026-09-15T19:00:00-07:00" autocomplete="off" />
+            <label class="field-label" for="timezone">Time zone <span>optional</span></label>
+            <input id="timezone" name="timezone" type="text" placeholder="e.g. America/Los_Angeles" autocomplete="off" />
+            <button class="button primary full" type="submit" id="upload-submit">Upload and analyze</button>
+            <p class="form-note" id="capture-note">Leave capture time blank when it is unknown.</p>
+          </form>
+          <div class="video-list" id="video-list" aria-live="polite"></div>
+        </aside>
 
-    <section class="workspace-panel test-workspace" id="test-panel" data-workspace="test" aria-labelledby="test-title" hidden>
-      <div class="workspace-heading"><div><p class="eyebrow">Verification</p><h1 id="test-title">Test</h1><p>Review public-footage benchmark results before starting a supervised camera test.</p></div></div>
-      <section class="qualification-report" aria-labelledby="qualification-title" aria-live="polite"><div class="qualification-report-head"><div><h2 id="qualification-title">Public qualification</h2><p id="qualification-reason">Checking the trusted local qualification report.</p></div><span class="badge muted" id="qualification-status">Not evaluated</span></div><dl class="qualification-global" id="qualification-global"><div><dt>Distinct episodes</dt><dd>Unknown</dd></div><div><dt>Recall</dt><dd>Unknown</dd></div><div><dt>Latency failures</dt><dd>Unknown</dd></div></dl><div id="qualification-views" class="qualification-views"><p class="empty-results">No public qualification data is available.</p></div><p class="quiet" id="qualification-provenance">This version has not been matched to a completed benchmark.</p><p class="quiet" id="qualification-caveat">Accuracy and delivery have not been established.</p></section>
-      <details class="advanced-manual-checks"><summary>Advanced manual checks</summary><p>Device-camera checks and manual pilot sessions help collect review evidence. They are not public qualification and do not recommend hands-on use.</p><div class="test-grid"><section class="test-card"><h2>Upload a test clip</h2><p>Choose a video in Review to create a reviewable source and evidence timeline.</p><button type="button" class="button primary" data-open-review>Open upload and review</button></section><section class="test-card"><h2>Named manual pilot sessions</h2><p>Expected crossings and scored results are shown when a test session is provided by the service.</p><div id="test-sessions" class="empty-results" aria-live="polite">No test session data is available.</div><p class="quiet">Manual pilot reference: 18/20 within 10 seconds and no more than 3 false positives per hour. This is not the public 100-episode, 3-view qualification.</p></section><section class="webcam-panel test-card" aria-labelledby="webcam-heading"><h2 id="webcam-heading">Test this device's camera</h2><p>This browser requests this device's camera only, with audio off. The recorded clip is uploaded for analysis only after you choose Analyze recording; no analysis computer's camera is opened.</p><video id="webcam-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Webcam preview"></video><div class="webcam-actions"><button class="button secondary" id="webcam-open" type="button">Open this device's camera</button><button class="button secondary" id="webcam-close" type="button" hidden>Close camera</button><button class="button primary" id="webcam-record" type="button" hidden>Record</button><button class="button secondary" id="webcam-stop" type="button" hidden>Stop</button><button class="button primary" id="webcam-analyze" type="button" hidden>Analyze recording</button></div><p class="webcam-status" id="webcam-status" role="status">This device's camera stays off until you choose Open this device's camera. Record up to 60 seconds.</p></section><section class="camera-monitor-panel test-card" aria-labelledby="camera-monitor-heading"><h2 id="camera-monitor-heading">Monitor this device's camera</h2><p>With your consent, this browser sends short video-only chunks from this device to Vesta for remote analysis. Capture never starts on page load or on an analysis computer.</p><video id="camera-monitor-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Continuous camera preview"></video><div class="webcam-actions"><button class="button primary" id="camera-monitor-start" type="button">Start monitoring this device</button><button class="button danger ghost" id="camera-monitor-stop" type="button" hidden>Stop monitoring</button></div><p class="webcam-status" id="camera-monitor-status" role="status">This device's camera is off. Start monitoring this device to request camera access. Camera capture requires HTTPS, including the private Tailscale dashboard address, or localhost.</p></section></div>
-      <section class="test-operator" id="test-operator" hidden aria-labelledby="test-operator-title"><h2 id="test-operator-title">Supervised test session</h2><p>Start a named session before recording. Record observed crossings and ordinary intervals independently of candidates, then freeze the annotations for export and scoring.</p><div class="test-controls"><label>Session name <input id="test-session-name" type="text" placeholder="Supervised session" autocomplete="off"></label><button id="test-session-start" type="button" class="button primary">Start supervised test</button><button id="test-session-stop" type="button" class="button secondary" disabled>Stop test</button></div><div id="test-session-detail" class="empty-results">No session selected.</div><div id="test-annotations" hidden><h3>Independent observations</h3><div class="test-controls"><label>Line <input id="expected-line" type="text" autocomplete="off"></label><label>Start <input id="expected-start" type="number" min="0" step="0.1"></label><label>End <input id="expected-end" type="number" min="0" step="0.1"></label><label>Direction <select id="expected-direction"><option value="a_to_b">A to B</option><option value="b_to_a">B to A</option><option value="either">Either direction</option></select></label><button id="expected-add" type="button" class="button secondary">Add observed crossing</button></div><div class="test-controls"><label>Ordinary start <input id="ordinary-start" type="number" min="0" step="0.1"></label><label>Ordinary end <input id="ordinary-end" type="number" min="0" step="0.1"></label><button id="ordinary-add" type="button" class="button secondary">Add ordinary interval</button><button id="test-freeze" type="button" class="button primary">Freeze annotations</button></div></div><div id="test-session-actions" class="test-controls" hidden><button id="test-score" type="button" class="button primary">Score frozen session</button><button id="test-export" type="button" class="button secondary">Export artifact</button></div><p id="test-score-result" class="quiet" role="status"></p></section></details>
-    </section>
-    <section class="workspace-panel setup-workspace" id="setup-panel" data-workspace="setup" aria-labelledby="setup-title" hidden>
-      <div class="workspace-heading"><div><p class="eyebrow">Calibration</p><h1 id="setup-title">Camera setup</h1><p>Reference views and crossing lines are durable only after an explicit approval. Registration can suggest a view; it does not approve one.</p></div></div>
-      <div class="setup-grid"><section class="setup-card"><label class="field-label" for="camera-select">Configured camera</label><select id="camera-select"><option value="">No camera selected</option></select><a class="button secondary" id="fence-setup-link" hidden>Fence setup (experimental)</a><fieldset class="source-fields"><legend>Evidence source</legend><label>Camera ID<input id="camera-id" type="text" autocomplete="off" placeholder="e.g. north-gate"></label><label>Display name <span>optional</span><input id="camera-name" type="text" autocomplete="off" placeholder="e.g. North gate"></label><label>Source type<select id="camera-source-kind"><option value="rtsp">RTSP</option><option value="replay">REPLAY — registered clip</option></select></label><label id="replay-asset-field" hidden>Registered clip<select id="replay-asset-id" aria-describedby="replay-asset-note"><option value="">Load registered clips first</option></select></label><p id="replay-asset-note" class="quiet">Replay accepts only a registered clip; this browser never sends a file path or URL.</p><button id="camera-source-save" class="button primary full" type="button">Save source</button></fieldset><p id="camera-setup-status" class="quiet">Camera configuration is not loaded.</p><button id="camera-setup-capture" class="button secondary full" type="button" disabled>Capture reference view</button></section><section class="setup-card reference-card"><h2>Reference view</h2><div class="line-drawer" id="line-drawer"><svg id="line-drawer-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-hidden="true"></svg></div><p id="setup-reference-empty" class="empty-results">No reference frame is available.</p><div class="webcam-actions"><button id="line-draw" class="button secondary" type="button" disabled>Draw line endpoints</button><button id="reference-propose" class="button secondary" type="button" disabled>Propose this view</button><button id="reference-register" class="button secondary" type="button" disabled>Register current view</button><button id="reference-approve" class="button primary" type="button" disabled>Approve proposed view</button></div><p id="reference-status" class="quiet">A proposed view remains inactive until approved.</p></section><section class="setup-card lines-card"><div class="card-heading"><div><h2>Crossing lines</h2><p>Enter normalized endpoints from 0 to 1. This keyboard form is an alternative to drawing.</p></div><button id="line-add" class="button secondary" type="button" disabled>Add line</button></div><div id="line-list" class="line-list" aria-live="polite"><p class="empty-results">No camera lines are loaded.</p></div><button id="lines-save" class="button primary full" type="button" disabled>Save line draft</button></section></div>
-    </section>
-  </main>
-  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script src="{{ url_for('static', filename='review.js') }}" defer></script>
-</body>
+        <section class="review-stage" aria-label="Evidence review">
+          <div class="storage-banner" id="storage-banner" hidden>
+            <span class="banner-icon" aria-hidden="true"></span>
+            <p id="storage-copy"></p>
+          </div>
+          <div class="empty-stage" id="empty-stage">
+            <div class="empty-mark" aria-hidden="true">V</div>
+            <h2>Start with a video</h2>
+            <p>Upload a recording to create a reviewable source, analysis job, and evidence timeline.</p>
+          </div>
+          <div class="detail-stage" id="detail-stage" hidden>
+            <div class="detail-head">
+              <div>
+                <p class="filename" id="video-name"></p>
+                <p class="video-meta" id="video-meta"></p>
+              </div>
+              <div class="detail-actions"><a class="button secondary" id="annotated-review-link" hidden>Annotated replay</a><button class="button secondary" id="reanalyze-button" type="button">Reanalyze</button><button class="button danger ghost" id="cancel-button" type="button" hidden>Cancel analysis</button></div>
+            </div>
+            <section class="job-panel" id="job-panel" hidden aria-live="polite">
+              <div class="job-copy"><strong id="job-title">Analysis queued</strong><span id="job-stage"></span></div>
+              <div class="progress-track"><div id="job-progress" class="progress-bar"></div></div>
+              <span id="job-percent" class="progress-percent"></span>
+              <p class="job-error" id="job-error" hidden></p>
+            </section>
+            <div class="video-frame">
+              <video id="source-video" controls preload="metadata" playsinline></video>
+              <div id="video-unavailable" class="video-unavailable" hidden>
+                <p>Source video is unavailable.</p>
+                <span id="video-unavailable-detail"></span>
+              </div>
+            </div>
+            <section class="timeline-section" aria-labelledby="timeline-heading">
+              <div class="section-heading">
+                <div>
+                  <h2 id="timeline-heading">Event timeline</h2>
+                  <p id="timeline-hint">Candidate events appear here after analysis.</p>
+                </div>
+                <span id="timeline-duration" class="duration-label"></span>
+              </div>
+              <div id="timeline" class="timeline" role="list" aria-label="Event timeline"></div>
+            </section>
+            <section class="event-section" aria-labelledby="events-heading">
+              <div class="section-heading">
+                <div>
+                  <h2 id="events-heading">Candidate events</h2>
+                  <p>Review each candidate against the source and its evidence clip.</p>
+                </div>
+              </div>
+              <div id="event-list" class="event-list" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+
+        <aside class="context-rail" aria-label="Scene context and notifications">
+          <section class="context-card" id="scene-card">
+            <div class="card-heading">
+              <div>
+                <h2>Scene context</h2>
+                <p id="scene-status">Select a video to annotate its scene.</p>
+              </div>
+              <span id="scene-badge" class="badge muted">No video</span>
+            </div>
+            <div class="scene-empty" id="scene-empty">Scene context is advisory. It does not establish that a boundary was crossed.</div>
+            <div id="scene-editor" hidden>
+              <div class="annotator">
+                <img id="scene-frame" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='%23171a18'/%3E%3C/svg%3E" alt="Representative video frame for drawing scene regions" /><svg id="scene-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-label="Scene region editor"></svg>
+                <div id="scene-handles" class="scene-handles"></div>
+              </div>
+              <div class="scene-toolbar"><button id="suggest-scene" class="button secondary" type="button">Suggest regions</button><button id="new-region" class="button secondary" type="button">Add region</button><button id="redraw-region" class="button secondary" type="button" disabled>Redraw</button></div>
+              <div id="scene-suggestion-message" class="inline-message" hidden></div>
+              <div id="region-list" class="region-list"></div>
+              <fieldset class="schedule-fields">
+                <legend>Schedule <span>optional</span></legend>
+                <p id="schedule-guidance">A schedule is optional and is never inferred.</p>
+                <label><input id="schedule-enable" type="checkbox" /> Add a schedule</label>
+                <div id="schedule-inputs" class="schedule-inputs" hidden>
+                  <label>Start<input id="schedule-start" type="time" /></label><label>End<input id="schedule-end" type="time" /></label><label>Time zone<input id="schedule-timezone" type="text" placeholder="America/Los_Angeles" /></label>
+                </div>
+              </fieldset>
+              <button id="save-scene" class="button primary full" type="button">Approve scene context</button>
+            </div>
+          </section>
+          <section class="context-card outbox-card">
+            <div class="card-heading">
+              <div>
+                <h2>Notification outbox</h2>
+                <p>Items wait here until an integration is connected.</p>
+              </div>
+            </div>
+            <div id="outbox-list" class="outbox-list"><p class="quiet">Checking outbox…</p></div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="workspace-panel test-workspace" id="test-panel" data-workspace="test" aria-labelledby="test-title" hidden>
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">Verification</p>
+            <h1 id="test-title">Test</h1>
+            <p>Review public-footage benchmark results before starting a supervised camera test.</p>
+          </div>
+        </div>
+        <section class="qualification-report" aria-labelledby="qualification-title" aria-live="polite">
+          <div class="qualification-report-head">
+            <div>
+              <h2 id="qualification-title">Public qualification</h2>
+              <p id="qualification-reason">Checking the trusted local qualification report.</p>
+            </div>
+            <span class="badge muted" id="qualification-status">Not evaluated</span>
+          </div>
+          <dl class="qualification-global" id="qualification-global">
+            <div>
+              <dt>Distinct episodes</dt>
+              <dd>Unknown</dd>
+            </div>
+            <div>
+              <dt>Recall</dt>
+              <dd>Unknown</dd>
+            </div>
+            <div>
+              <dt>Latency failures</dt>
+              <dd>Unknown</dd>
+            </div>
+          </dl>
+          <div id="qualification-views" class="qualification-views"><p class="empty-results">No public qualification data is available.</p></div>
+          <p class="quiet" id="qualification-provenance">This version has not been matched to a completed benchmark.</p>
+          <p class="quiet" id="qualification-caveat">Accuracy and delivery have not been established.</p>
+        </section>
+        <details class="advanced-manual-checks">
+          <summary>Advanced manual checks</summary>
+          <p>Device-camera checks and manual pilot sessions help collect review evidence. They are not public qualification and do not recommend hands-on use.</p>
+          <div class="test-grid">
+            <section class="test-card">
+              <h2>Upload a test clip</h2>
+              <p>Choose a video in Review to create a reviewable source and evidence timeline.</p>
+              <button type="button" class="button primary" data-open-review>Open upload and review</button>
+            </section>
+            <section class="test-card">
+              <h2>Named manual pilot sessions</h2>
+              <p>Expected crossings and scored results are shown when a test session is provided by the service.</p>
+              <div id="test-sessions" class="empty-results" aria-live="polite">No test session data is available.</div>
+              <p class="quiet">Manual pilot reference: 18/20 within 10 seconds and no more than 3 false positives per hour. This is not the public 100-episode, 3-view qualification.</p>
+            </section>
+            <section class="webcam-panel test-card" aria-labelledby="webcam-heading">
+              <h2 id="webcam-heading">Test this device's camera</h2>
+              <p>This browser requests this device's camera only, with audio off. The recorded clip is uploaded for analysis only after you choose Analyze recording; no analysis computer's camera is opened.</p>
+              <video id="webcam-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Webcam preview"></video>
+              <div class="webcam-actions">
+                <button class="button secondary" id="webcam-open" type="button">Open this device's camera</button><button class="button secondary" id="webcam-close" type="button" hidden>Close camera</button><button class="button primary" id="webcam-record" type="button" hidden>Record</button><button class="button secondary" id="webcam-stop" type="button" hidden>Stop</button
+                ><button class="button primary" id="webcam-analyze" type="button" hidden>Analyze recording</button>
+              </div>
+              <p class="webcam-status" id="webcam-status" role="status">This device's camera stays off until you choose Open this device's camera. Record up to 60 seconds.</p>
+            </section>
+            <section class="camera-monitor-panel test-card" aria-labelledby="camera-monitor-heading">
+              <h2 id="camera-monitor-heading">Monitor this device's camera</h2>
+              <p>With your consent, this browser sends short video-only chunks from this device to Vesta for remote analysis. Capture never starts on page load or on an analysis computer.</p>
+              <video id="camera-monitor-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Continuous camera preview"></video>
+              <div class="webcam-actions"><button class="button primary" id="camera-monitor-start" type="button">Start monitoring this device</button><button class="button danger ghost" id="camera-monitor-stop" type="button" hidden>Stop monitoring</button></div>
+              <p class="webcam-status" id="camera-monitor-status" role="status">This device's camera is off. Start monitoring this device to request camera access. Camera capture requires HTTPS, including the private Tailscale dashboard address, or localhost.</p>
+            </section>
+          </div>
+          <section class="test-operator" id="test-operator" hidden aria-labelledby="test-operator-title">
+            <h2 id="test-operator-title">Supervised test session</h2>
+            <p>Start a named session before recording. Record observed crossings and ordinary intervals independently of candidates, then freeze the annotations for export and scoring.</p>
+            <div class="test-controls">
+              <label>Session name <input id="test-session-name" type="text" placeholder="Supervised session" autocomplete="off" /></label><button id="test-session-start" type="button" class="button primary">Start supervised test</button><button id="test-session-stop" type="button" class="button secondary" disabled>Stop test</button>
+            </div>
+            <div id="test-session-detail" class="empty-results">No session selected.</div>
+            <div id="test-annotations" hidden>
+              <h3>Independent observations</h3>
+              <div class="test-controls">
+                <label>Line <input id="expected-line" type="text" autocomplete="off" /></label><label>Start <input id="expected-start" type="number" min="0" step="0.1" /></label><label>End <input id="expected-end" type="number" min="0" step="0.1" /></label
+                ><label
+                  >Direction
+                  <select id="expected-direction">
+                    <option value="a_to_b">A to B</option>
+                    <option value="b_to_a">B to A</option>
+                    <option value="either">Either direction</option>
+                  </select></label
+                ><button id="expected-add" type="button" class="button secondary">Add observed crossing</button>
+              </div>
+              <div class="test-controls">
+                <label>Ordinary start <input id="ordinary-start" type="number" min="0" step="0.1" /></label><label>Ordinary end <input id="ordinary-end" type="number" min="0" step="0.1" /></label><button id="ordinary-add" type="button" class="button secondary">Add ordinary interval</button><button id="test-freeze" type="button" class="button primary">Freeze annotations</button>
+              </div>
+            </div>
+            <div id="test-session-actions" class="test-controls" hidden><button id="test-score" type="button" class="button primary">Score frozen session</button><button id="test-export" type="button" class="button secondary">Export artifact</button></div>
+            <p id="test-score-result" class="quiet" role="status"></p>
+          </section>
+        </details>
+      </section>
+      <section class="workspace-panel setup-workspace" id="setup-panel" data-workspace="setup" aria-labelledby="setup-title" hidden>
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">Calibration</p>
+            <h1 id="setup-title">Camera setup</h1>
+            <p>Reference views and crossing lines are durable only after an explicit approval. Registration can suggest a view; it does not approve one.</p>
+          </div>
+        </div>
+        <div class="setup-grid">
+          <section class="setup-card">
+            <label class="field-label" for="camera-select">Configured camera</label
+            ><select id="camera-select">
+              <option value="">No camera selected</option></select
+            ><a class="button secondary" id="fence-setup-link" hidden>Fence setup (experimental)</a>
+            <fieldset class="source-fields">
+              <legend>Evidence source</legend>
+              <label>Camera ID<input id="camera-id" type="text" autocomplete="off" placeholder="e.g. north-gate" /></label><label>Display name <span>optional</span><input id="camera-name" type="text" autocomplete="off" placeholder="e.g. North gate" /></label
+              ><label
+                >Source type<select id="camera-source-kind">
+                  <option value="rtsp">RTSP</option>
+                  <option value="replay">REPLAY — registered clip</option>
+                </select></label
+              ><label id="replay-asset-field" hidden
+                >Registered clip<select id="replay-asset-id" aria-describedby="replay-asset-note">
+                  <option value="">Load registered clips first</option>
+                </select></label
+              >
+              <p id="replay-asset-note" class="quiet">Replay accepts only a registered clip; this browser never sends a file path or URL.</p>
+              <button id="camera-source-save" class="button primary full" type="button">Save source</button>
+            </fieldset>
+            <p id="camera-setup-status" class="quiet">Camera configuration is not loaded.</p>
+            <button id="camera-setup-capture" class="button secondary full" type="button" disabled>Capture reference view</button>
+          </section>
+          <section class="setup-card reference-card">
+            <h2>Reference view</h2>
+            <div class="line-drawer" id="line-drawer"><svg id="line-drawer-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+            <p id="setup-reference-empty" class="empty-results">No reference frame is available.</p>
+            <div class="webcam-actions">
+              <button id="line-draw" class="button secondary" type="button" disabled>Draw line endpoints</button><button id="reference-propose" class="button secondary" type="button" disabled>Propose this view</button><button id="reference-register" class="button secondary" type="button" disabled>Register current view</button
+              ><button id="reference-approve" class="button primary" type="button" disabled>Approve proposed view</button>
+            </div>
+            <p id="reference-status" class="quiet">A proposed view remains inactive until approved.</p>
+          </section>
+          <section class="setup-card lines-card">
+            <div class="card-heading">
+              <div>
+                <h2>Crossing lines</h2>
+                <p>Enter normalized endpoints from 0 to 1. This keyboard form is an alternative to drawing.</p>
+              </div>
+              <button id="line-add" class="button secondary" type="button" disabled>Add line</button>
+            </div>
+            <div id="line-list" class="line-list" aria-live="polite"><p class="empty-results">No camera lines are loaded.</p></div>
+            <button id="lines-save" class="button primary full" type="button" disabled>Save line draft</button>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <script src="{{ url_for('static', filename='review.js') }}" defer></script>
+  </body>
 </html>

@@ -219,7 +219,7 @@ class BehaviorTests(unittest.TestCase):
             ("range", "a.mp4", now, None, None, 1.0, "done", None, str(source), str(frame), "empty", 0, "[]", None, None, 0),
         )
         store.run(
-            "INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO events (id,video_id,start_s,end_s,action,description,evidence,uncertainty,track_ids,review_status,pinned,correction,clip_path,model,config_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ("clip", "range", 0.0, 1.0, "other_observable_event", "", "[]", "unknown", "[]", "unreviewed", 0, "", str(clip), "fake", "v1"),
         )
         client = app.test_client()
@@ -338,7 +338,7 @@ class BehaviorTests(unittest.TestCase):
         self.video()
         now = "2026-01-01T00:00:00Z"
         self.store.run(
-            "INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)",
             ("j", "v", "analysis", "processing", 20, "work", None, now, now, 0),
         )
         # A new Store is the restart boundary and recovers interrupted work.
@@ -359,7 +359,7 @@ class BehaviorTests(unittest.TestCase):
         now = "2026-01-01T00:00:00Z"
         self.store.run("UPDATE videos SET status='queued' WHERE id='v'")
         self.store.run(
-            "INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)",
             ("q", "v", "analysis", "queued", 0, "queued", None, now, now, 0),
         )
         response = self.client.post("/api/videos/v/cancel")
@@ -370,7 +370,7 @@ class BehaviorTests(unittest.TestCase):
         self.video()
         now = "2026-01-01T00:00:00Z"
         self.store.run(
-            "INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)",
             ("s", "v", "scene", "queued", 0, "queued", None, now, now, 0),
         )
 
@@ -393,7 +393,7 @@ class BehaviorTests(unittest.TestCase):
         self.video()
         now = "2026-01-01T00:00:00Z"
         self.store.run(
-            "INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)",
             ("s", "v", "scene", "queued", 0, "queued", None, now, now, 0),
         )
 
@@ -418,6 +418,36 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(
             self.store.one("SELECT status FROM jobs WHERE id='s'")[0], "cancelled"
         )
+
+    def test_delivery_and_enrichment_columns_exist_on_fresh_and_old_databases(self):
+        expected = {
+            "outbox": {"attempts", "next_attempt_at", "sent_at", "last_error", "kind", "camera_id"},
+            "events": {"ai_description", "enrichment_status"},
+            "jobs": {"kind"},
+        }
+
+        def columns(db, table):
+            with closing(sqlite3.connect(db)) as conn:
+                return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+        fresh = self.temp / "fresh"
+        Store(fresh)
+        old = self.temp / "old"
+        old.mkdir()
+        with closing(sqlite3.connect(old / "behavior.sqlite3")) as conn:
+            conn.executescript(
+                "CREATE TABLE jobs (id TEXT PRIMARY KEY,video_id TEXT,type TEXT,status TEXT,progress INTEGER,stage TEXT,error TEXT,created_at TEXT,updated_at TEXT,cancelled INTEGER DEFAULT 0);"
+                "CREATE TABLE events (id TEXT PRIMARY KEY,video_id TEXT,start_s REAL,end_s REAL,action TEXT,description TEXT,evidence TEXT,uncertainty TEXT,track_ids TEXT,review_status TEXT DEFAULT 'unreviewed',pinned INTEGER DEFAULT 0,correction TEXT DEFAULT '',clip_path TEXT,model TEXT,config_version TEXT);"
+                "CREATE TABLE outbox (id TEXT PRIMARY KEY,event_id TEXT UNIQUE,created_at TEXT,status TEXT,action TEXT);"
+                "INSERT INTO outbox VALUES ('o','e','now','pending_integration','x');"
+            )
+            conn.commit()
+        Store(old)
+        for root in (fresh, old):
+            for table, names in expected.items():
+                self.assertTrue(names <= columns(root / "behavior.sqlite3", table), (root.name, table))
+        with closing(sqlite3.connect(old / "behavior.sqlite3")) as conn:
+            self.assertEqual(conn.execute("SELECT attempts,kind FROM outbox").fetchone(), (0, "candidate"))
 
     def test_overlap_merge_and_outbox_dedupe(self):
         merged = _merge(
@@ -446,7 +476,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(merged[0]["track_ids"], ["1", "2"])
         self.video()
         self.store.run(
-            "INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO events (id,video_id,start_s,end_s,action,description,evidence,uncertainty,track_ids,review_status,pinned,correction,clip_path,model,config_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 "e",
                 "v",
@@ -466,11 +496,11 @@ class BehaviorTests(unittest.TestCase):
             ),
         )
         self.store.run(
-            "INSERT INTO outbox VALUES (?,?,?,?,?)",
+            "INSERT INTO outbox (id,event_id,created_at,status,action) VALUES (?,?,?,?,?)",
             ("one", "e", "now", "pending_integration", "walking"),
         )
         self.store.run(
-            "INSERT OR IGNORE INTO outbox VALUES (?,?,?,?,?)",
+            "INSERT OR IGNORE INTO outbox (id,event_id,created_at,status,action) VALUES (?,?,?,?,?)",
             ("two", "e", "now", "pending_integration", "walking"),
         )
         self.assertEqual(
@@ -514,13 +544,13 @@ class BehaviorTests(unittest.TestCase):
 
     def test_merge_gap_is_recorded_in_the_config_version(self):
         self.assertNotIn("gap", config_version())
-        with patch.object(behavior, "MERGE_GAP_S", 1.0):
+        with patch.object(behavior.worker, "MERGE_GAP_S", 1.0):
             self.assertEqual(config_version(), "temporal-v3-bounded-gap1-evidence2")
 
     def test_focus_view_is_selectable_without_the_experimental_policy(self):
         self.assertEqual(behavior.EVENT_POLICY, "baseline")
         self.assertEqual(config_version(), "temporal-v3-bounded-evidence2")
-        with patch.object(behavior, "FOCUS_VIEW", True):
+        with patch.object(behavior.worker, "FOCUS_VIEW", True):
             self.assertEqual(config_version(), "temporal-v3-bounded-focus-evidence2")
             reported = self.client.get("/api/system").get_json()
         self.assertEqual(reported["config_version"], "temporal-v3-bounded-focus-evidence2")
@@ -561,7 +591,7 @@ class BehaviorTests(unittest.TestCase):
         source.write_bytes(b"media")
         self.video()
         self.store.run("UPDATE videos SET path=?,duration_s=8 WHERE id='v'", (str(source),))
-        self.store.run("INSERT INTO jobs VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)")
+        self.store.run("INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)")
         sampled = self.temp / "000001.jpg"
         sampled.write_bytes(b"frame")
 
@@ -593,7 +623,7 @@ class BehaviorTests(unittest.TestCase):
         source.write_bytes(b"media")
         self.video()
         self.store.run("UPDATE videos SET path=?,duration_s=? WHERE id='v'", (str(source), duration))
-        self.store.run("INSERT INTO jobs VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)")
+        self.store.run("INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)")
         return BehaviorWorker(self.store, analyzer)
 
     def test_old_analysis_window_schema_migrates_twice_and_preserves_row(self):
@@ -655,7 +685,7 @@ class BehaviorTests(unittest.TestCase):
         self.video()
         self.store.run("UPDATE videos SET path=? WHERE id='v'", (str(source),))
         self.store.run(
-            "INSERT INTO jobs VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)"
+            "INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)"
         )
         sampled = self.temp / "000001.jpg"
         sampled.write_bytes(b"x")
@@ -672,7 +702,7 @@ class BehaviorTests(unittest.TestCase):
                 return []
 
         worker = BehaviorWorker(self.store, Analyzer())
-        with patch.object(behavior, "FOCUS_VIEW", True), patch(
+        with patch.object(behavior.worker, "FOCUS_VIEW", True), patch(
             "behavior.views.context_detail_frames", return_value=[focused]
         ) as transform:
             worker.run_job("j")
@@ -714,7 +744,7 @@ class BehaviorTests(unittest.TestCase):
     def test_confirmed_or_corrected_event_blocks_reanalysis(self):
         self.video()
         self.store.run(
-            "INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO events (id,video_id,start_s,end_s,action,description,evidence,uncertainty,track_ids,review_status,pinned,correction,clip_path,model,config_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 "e",
                 "v",
