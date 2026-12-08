@@ -15,6 +15,7 @@ from behavior import Store, create_app
 from behavior.analyzer import TemporalAnalyzer
 from behavior.boundary import Crossing
 from behavior.worker import BehaviorWorker
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from behavior import create_app, live
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 
 
 class FakeCv2:

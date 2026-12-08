@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from behavior import Store, create_app
 from behavior.store_boundary import boundary_retention_days, camera_health
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 
 
 class CameraOverviewTests(unittest.TestCase):
