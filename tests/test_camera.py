@@ -58,6 +58,8 @@ class CameraTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp())
         self.store = Store(self.temp)
+        # Admission must not depend on the host disk; storage pressure is tested in test_behavior.
+        self.store.system = lambda: {"used_percent": 10, "free_gb": 500}
         self.app = create_app({
             "BEHAVIOR_STORE": self.store,
             "BEHAVIOR_ANALYZER": FakeAnalyzer(),
