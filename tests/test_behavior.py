@@ -9,6 +9,8 @@ from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
 from unittest.mock import patch
+
+os.environ.setdefault("BEHAVIOR_VLM_RETRY_BACKOFF_S", "0")
 from evaluation.export_candidates import export as export_candidates
 
 import behavior
@@ -128,7 +130,7 @@ class BehaviorTests(unittest.TestCase):
     def test_inference_http_failure_preserves_server_status(self):
         error = HTTPError("http://inference", 500, "Internal Server Error", {}, BytesIO())
         with patch("urllib.request.urlopen", side_effect=error):
-            with self.assertRaisesRegex(RuntimeError, "attempt=1.*http_status=500.*HTTP 500"):
+            with self.assertRaisesRegex(RuntimeError, "attempt=2.*http_status=500.*HTTP 500"):
                 TemporalAnalyzer().infer([], 0, 8, {})
 
     def test_inference_timeout_margin_is_bounded_and_configurable(self):

@@ -6,7 +6,10 @@ import base64
 import json
 import os
 import subprocess
+import threading
+import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 from .common import _valid_scene, _json
@@ -18,10 +21,46 @@ if EVENT_POLICY not in {"baseline", "observable-v3"}:
     raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
 
 
+class _AttemptError(RuntimeError):
+    """One failed model attempt; `kind` feeds retry policy, trace and health."""
+
+    def __init__(self, message: str, kind: str, retryable: bool = True):
+        super().__init__(message)
+        self.kind, self.retryable = kind, retryable
+
+
+_GRAMMAR_MARK = "empty grammar stack"
+_health_lock = threading.Lock()
+_health = {"reachable": None, "last_ok_at": None, "last_error_kind": None, "last_error_at": None,
+           "consecutive_failures": 0, "retries_total": 0}
+
+
+def _health_note(kind: str | None, reached: bool, retry: bool = False) -> None:
+    """Record one request outcome (kind None = success). Reachable = server answered without 5xx/timeout."""
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with _health_lock:
+        _health["reachable"] = reached
+        _health["retries_total"] += 1 if retry else 0
+        if kind is None:
+            _health.update(last_ok_at=now, consecutive_failures=0)
+        else:
+            _health.update(last_error_kind=kind, last_error_at=now,
+                           consecutive_failures=_health["consecutive_failures"] + 1)
+
+
+def inference_health() -> dict:
+    """In-process view of the last VLM request outcomes; never probes the server."""
+    parts = urlsplit(TemporalAnalyzer.base_url)
+    host = (parts.hostname or "") + (f":{parts.port}" if parts.port else "")  # no credentials
+    with _health_lock:
+        return {"base_url_host": host, "model": TemporalAnalyzer.model_name, **_health}
+
+
 class TemporalAnalyzer:
     """Production analyzer. It samples every window before optional tracking."""
 
     model_name = os.getenv("BEHAVIOR_VLM_MODEL", "qwen2.5vl:3b")
+    last_attempts: list = []  # per-window attempt records from the latest infer()
     base_url = os.getenv(
         "BEHAVIOR_VLM_BASE_URL", os.getenv("LLAMACPP_BASE_URL", "http://127.0.0.1:8078")
     ).rstrip("/")
@@ -52,33 +91,51 @@ class TemporalAnalyzer:
         timeout = self._request_timeout_s()
         try:
             with urllib.request.urlopen(req, timeout=timeout) as response:
-                data = json.loads(response.read())
+                raw = response.read()
+            data = json.loads(raw)
         except urllib.error.HTTPError as exc:
-            raise RuntimeError(
+            try:
+                body = exc.read()[:2000].decode("utf-8", "replace")
+            except Exception:
+                body = ""
+            kind = "grammar_stack" if _GRAMMAR_MARK in body.lower() else ("http_5xx" if exc.code >= 500 else "http_4xx")
+            raise _AttemptError(
                 f"event model request failed (attempt={attempt}, model={self.model_name}, "
-                f"http_status={exc.code}, finish_reason=unavailable): HTTP {exc.code}"
+                f"http_status={exc.code}, finish_reason=unavailable): HTTP {exc.code}",
+                kind, retryable=kind != "http_4xx",
             ) from exc
         except Exception as exc:
-            raise RuntimeError(
+            raise _AttemptError(
                 f"event model request failed (attempt={attempt}, model={self.model_name}, "
-                f"request_timeout_s={timeout:g}, finish_reason=unavailable): {exc}"
+                f"request_timeout_s={timeout:g}, finish_reason=unavailable): {exc}",
+                "timeout_or_connection",
             ) from exc
         model = str(data.get("model") or self.model_name) if isinstance(data, dict) else self.model_name
+        if _GRAMMAR_MARK in raw.decode("utf-8", "replace").lower():
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason=unknown): empty grammar stack",
+                "grammar_stack")
         try:
             choice = data["choices"][0]
             finish_reason = str(choice.get("finish_reason") or "unknown")
             content = choice["message"]["content"]
         except Exception as exc:
-            raise RuntimeError(
-                f"event model response failed (attempt={attempt}, model={model}, finish_reason=unknown): malformed response"
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason=unknown): malformed response",
+                "malformed_response",
             ) from exc
         if finish_reason == "length":
             return {}, finish_reason, model
+        if content is None or (isinstance(content, str) and not content.strip()):
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): empty content",
+                "empty_content")
         try:
             parsed = json.loads(content) if isinstance(content, str) else content
         except Exception as exc:
-            raise RuntimeError(
-                f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): malformed JSON"
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): malformed JSON",
+                "malformed_json",
             ) from exc
         return parsed, finish_reason, model
 
@@ -287,19 +344,56 @@ class TemporalAnalyzer:
         )
         initial = min(4096, max(1, int(os.getenv("BEHAVIOR_EVENT_MAX_TOKENS", "1536"))))
         retry = min(4096, max(initial, int(os.getenv("BEHAVIOR_EVENT_RETRY_MAX_TOKENS", "3072"))))
-        for attempt, budget in enumerate((initial, retry), 1):
-            parsed, finish_reason, model = self._request_events(payload, budget, attempt)
-            if finish_reason == "length":
-                if attempt == 2:
-                    raise RuntimeError(f"event model response failed (attempt=2, model={model}, finish_reason=length): output truncated after retry")
-                import logging
-                logging.getLogger(__name__).warning("Retrying truncated event response: model=%s attempt=%s budget=%s", model, attempt, budget)
-                continue
+        # Max requests per window: 3 = first try + one truncation retry (bigger token
+        # budget) + one extra retry for a failed/empty/invalid/5xx/timeout attempt.
+        backoff = max(0.0, float(os.getenv("BEHAVIOR_VLM_RETRY_BACKOFF_S", "2")))
+        fallback = os.getenv("BEHAVIOR_VLM_JSON_FALLBACK", "0") == "1"
+        budget, length_used, error_used = initial, False, False
+        attempts: list[dict] = []
+        self.last_attempts = attempts
+        while True:
+            n = len(attempts) + 1
+            mode = "json_object" if fallback and error_used else "json_schema"
+            body = payload if mode == "json_schema" else self._json_object_payload(payload, event_schema)
+            record = {"attempt": n, "mode": mode, "max_tokens": budget}
+            attempts.append(record)
             try:
-                return self._validate_event_output(parsed)
-            except ValueError as exc:
-                raise RuntimeError(f"event model response failed (attempt={attempt}, model={model}, finish_reason={finish_reason}): {exc}") from exc
-        raise RuntimeError(f"event model response failed (attempt=2, model={self.model_name}, finish_reason=length): output truncated after retry")
+                parsed, finish_reason, model = self._request_events(body, budget, n)
+                if finish_reason == "length":
+                    record["outcome"] = "length"
+                    _health_note("length", True, retry=n > 1)
+                    if length_used:
+                        raise RuntimeError(f"event model response failed (attempt={n}, model={model}, finish_reason=length): output truncated after retry{self._attempt_note(attempts)}")
+                    import logging
+                    logging.getLogger(__name__).warning("Retrying truncated event response: model=%s attempt=%s budget=%s", model, n, budget)
+                    length_used, budget = True, retry
+                    continue
+                try:
+                    events = self._validate_event_output(parsed)
+                except ValueError as exc:
+                    raise _AttemptError(f"event model response failed (attempt={n}, model={model}, finish_reason={finish_reason}): {exc}", "schema_invalid") from exc
+                record["outcome"] = "ok"
+                _health_note(None, True, retry=n > 1)
+                return events
+            except _AttemptError as exc:
+                record["outcome"] = exc.kind
+                _health_note(exc.kind, exc.kind not in {"timeout_or_connection", "http_5xx"}, retry=n > 1)
+                if not exc.retryable or error_used:
+                    raise RuntimeError(f"{exc}{self._attempt_note(attempts)}") from exc
+                error_used = True
+                if backoff:
+                    time.sleep(backoff)
+
+    @staticmethod
+    def _attempt_note(attempts: list[dict]) -> str:
+        return " [attempts: " + ", ".join(f"{a['attempt']}:{a['mode']}:{a.get('outcome', '?')}" for a in attempts) + "]"
+
+    @staticmethod
+    def _json_object_payload(payload: dict, schema: dict) -> dict:
+        """Fallback request: json_object mode with the schema spelled out in the prompt."""
+        messages = json.loads(json.dumps(payload["messages"]))
+        messages[0]["content"][0]["text"] += " Respond with only a JSON object matching this JSON schema: " + _json(schema)
+        return {**payload, "messages": messages, "response_format": {"type": "json_object"}}
 
     def suggest_scene(self, frame: Path) -> list[dict]:
         """Ask the same local VLM for editable, explicitly uncertain proposals."""

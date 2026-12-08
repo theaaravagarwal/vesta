@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
+from .analyzer import inference_health
 from .boundary import CameraSecrets
 from .capture import CameraAdmissionFull, CameraQueue, validate_camera_id, validate_chunk_id, validate_session_id
 from .common import _json, _valid_scene, event_obj, insert_row, job_row, json_error, utcnow, video_row
@@ -383,6 +384,7 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
                 # Zero-event runs still need to record which variant produced them.
                 "config_version": config_version(),
                 "retention": retention_status(),
+                "inference": inference_health(),
             }
         )
 

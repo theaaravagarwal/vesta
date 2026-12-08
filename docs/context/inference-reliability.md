@@ -86,3 +86,13 @@ PATH=/home/software/vesta/.tools/bin:$PATH \
 Run only while the designated worker owns the GPU. Preserve every completed or
 interrupted record under ignored `runtime/`; do not commit media or diagnostic
 model content.
+
+## 2026-12-08 client retry note
+
+`TemporalAnalyzer.infer` now retries once on empty/invalid 200 content,
+`empty grammar stack`, HTTP 5xx and timeouts (not 4xx), with a short backoff.
+Whether a retry clears the grammar failure is unverified: upstream
+[Ollama #18369](https://github.com/ollama/ollama/issues/18369) shows the same
+request can fail repeatedly. Attempt outcomes are in the failed-window error
+text and in `GET /api/system` under `inference`. See
+[VLM swap](vlm-swap.md#client-retry-policy).

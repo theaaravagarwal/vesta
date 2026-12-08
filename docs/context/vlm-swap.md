@@ -52,3 +52,46 @@ Serving alternatives with JSON-schema output:
   this and documents multi-image Qwen2.5-VL. Its image-token budget can be
   memory heavy.
 - llama.cpp `llama-server` multimodal chat is marked experimental.
+
+## How to swap
+
+Nothing model-specific is hard-coded beyond the default model name. The model,
+endpoint, token budgets and timeout all come from the environment. Frame count
+comes from the 8 s window at 2 fps, not from the model.
+
+1. Pull the candidate on the compute host (Ollama >= 0.12.7):
+   `ollama pull qwen3-vl:8b`
+2. Set the environment for a trial run only, leaving production untouched:
+   `BEHAVIOR_VLM_MODEL=qwen3-vl:8b` and, if the server differs,
+   `BEHAVIOR_VLM_BASE_URL=http://host:port`. The legacy `LLAMACPP_BASE_URL` is
+   still read as a fallback for the URL. Optional knobs: `BEHAVIOR_EVENT_MAX_TOKENS`
+   (1536), `BEHAVIOR_EVENT_RETRY_MAX_TOKENS` (3072), `BEHAVIOR_EVENT_REQUEST_TIMEOUT_S`
+   (180), `BEHAVIOR_VLM_RETRY_BACKOFF_S` (2), `BEHAVIOR_VLM_JSON_FALLBACK` (0).
+3. Score both models on the same labeled manifest, one isolated runtime each,
+   with the same `BEHAVIOR_EVENT_POLICY` and `BEHAVIOR_FOCUS_VIEW`
+   (see `evaluation/README.md`):
+
+   ```bash
+   .venv/bin/python evaluation/replay.py MANIFEST.json --output runs/<model>-predictions.json
+   .venv/bin/python evaluation/evaluate.py MANIFEST.json runs/<model>-predictions.json
+   .venv/bin/python evaluation/record_run.py --manifest MANIFEST.json \
+     --run baseline=runs/qwen25-predictions.json --run candidate=runs/<model>-predictions.json \
+     --purpose "VLM swap trial" --verdict "<decision>" --out docs/context/benchmarks/<run>.json
+   ```
+4. Check `GET /api/system` key `inference` during the run: `consecutive_failures`
+   and `last_error_kind` show serving trouble separately from model quality.
+
+Promotion rule: no swap without scoring on the same labeled set as the current
+model, with failed windows counted in the result. Make no accuracy claim from
+anything else, including published model benchmarks.
+
+## Client retry policy
+
+One infer call makes at most 3 requests: the first try, one larger-token retry
+after `finish_reason=length`, and one extra retry (after
+`BEHAVIOR_VLM_RETRY_BACKOFF_S`) for an empty or unparsable 200, schema-invalid
+output, `empty grammar stack` text, HTTP 5xx, or a timeout/connection error.
+HTTP 4xx is never retried. With `BEHAVIOR_VLM_JSON_FALLBACK=1` the extra retry
+uses `response_format: json_object` with the schema in the prompt; the output
+still goes through the strict validator. A final failure is an explicit failed
+window whose error ends with `[attempts: n:mode:outcome, ...]`.
