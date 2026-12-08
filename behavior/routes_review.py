@@ -16,6 +16,7 @@ from .capture import CameraAdmissionFull, CameraQueue, validate_camera_id, valid
 from .common import _json, _valid_scene, event_obj, insert_row, job_row, json_error, utcnow, video_row
 from .routes_boundary import boundary_payload
 from .store import Store
+from .store_boundary import retention_status
 from .worker import BehaviorWorker, config_version
 
 
@@ -381,6 +382,7 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
                 "model": getattr(worker.analyzer, "model_name", "unknown"),
                 # Zero-event runs still need to record which variant produced them.
                 "config_version": config_version(),
+                "retention": retention_status(),
             }
         )
 

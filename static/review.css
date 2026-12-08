@@ -1648,3 +1648,8 @@ dd {
   margin: 16px 0 0;
   padding: 0;
 }
+
+.cameras-overview-list{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.5rem}
+.camera-overview-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.5rem .75rem;border:1px solid currentColor;border-radius:6px}
+.health-badge{padding:.1rem .5rem;border-radius:4px;border:2px solid currentColor;font-weight:600}
+.health-active{color:#1b6e3a}.health-stale{color:#8a5a00}.health-offline{color:#555}.health-not_configured{color:#7a2f8a}

@@ -169,3 +169,17 @@ collector. Run `uv run python scripts/boundary_preflight.py` only as a
 read-only readiness check. A reviewer must explicitly capture a reference view,
 approve lines, and start collection; none of those actions happens during unit
 installation.
+
+## Multi-camera health and retention
+
+`GET /api/cameras/overview` reports one health value per camera: `active`
+(collector reporting), `stale` (heartbeat older than 15 s), `offline`
+(collector stopped or never reported) or `not_configured` (no source or no
+approved view). The Monitor tab shows it with a text badge, last event time and
+unreviewed count, refreshed every 10 s. Health describes the collector, not the
+scene; a quiet camera is not a clear scene.
+
+Boundary media expires after `BEHAVIOR_BOUNDARY_RETENTION_DAYS` (default 7,
+clamped 1 to 365). Pinned events are kept. Uploads are evicted only under
+storage pressure and keep confirmed and pinned items. `GET /api/system`
+returns both under `retention`.

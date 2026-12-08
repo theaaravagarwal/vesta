@@ -31,6 +31,11 @@
           </div>
           <div class="monitor-actions"><button class="button secondary" id="monitor-refresh" type="button">Refresh</button><button class="button primary" id="collector-start" type="button" disabled>Start collector</button><button class="button danger ghost" id="collector-stop" type="button" disabled>Stop collector</button></div>
         </div>
+        <section class="cameras-overview" aria-labelledby="cameras-overview-title">
+          <h2 id="cameras-overview-title">Cameras</h2>
+          <p class="quiet" id="cameras-overview-summary" role="status" aria-live="polite">Loading cameras.</p>
+          <ul class="cameras-overview-list" id="cameras-overview-list"></ul>
+        </section>
         <section class="monitor-grid" aria-live="polite">
           <article class="preview-card">
             <div class="card-heading">

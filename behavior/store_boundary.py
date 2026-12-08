@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import time
 import uuid
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -167,6 +168,14 @@ class BoundaryStore:
 
     def boundary_cameras(self) -> list[dict[str, Any]]:
         return [self.boundary_camera(row["camera_id"]) for row in self.all("SELECT camera_id FROM boundary_cameras ORDER BY name,camera_id")]
+
+    def boundary_event_summary(self, camera_id: str) -> tuple[str | None, int]:
+        row = self.one("SELECT MAX(p.published_at_s) AS last FROM boundary_event_provenance p WHERE p.camera_id=?", (camera_id,))
+        last = (datetime.fromtimestamp(row["last"], timezone.utc).isoformat().replace("+00:00", "Z")
+                if row and row["last"] is not None else None)
+        count = self.one("SELECT COUNT(*) AS n FROM events e JOIN boundary_event_provenance p ON p.event_id=e.id "
+                         "WHERE p.camera_id=? AND e.review_status='unreviewed'", (camera_id,))["n"]
+        return last, count
 
     def boundary_set_desired(self, camera_id: str, state: str, test_session_id: str | None = None) -> None:
         if state not in {"stopped", "setup", "register", "running"}:
@@ -779,7 +788,9 @@ class BoundaryStore:
         rows = self.all("SELECT id FROM boundary_sessions WHERE camera_id=? ORDER BY started_at DESC", (camera_id,))
         return [session for row in rows if (session := self.boundary_session(camera_id, row["id"]))]
 
-    def cleanup_boundary_retention(self, *, now: datetime | None = None, retention_days: int = 7) -> dict[str, int]:
+    def cleanup_boundary_retention(self, *, now: datetime | None = None, retention_days: int | None = None) -> dict[str, int]:
+        if retention_days is None:
+            retention_days = boundary_retention_days()
         if retention_days < 1:
             raise ValueError("retention_days must be positive")
         current = now or datetime.now(timezone.utc)
@@ -815,3 +826,51 @@ class BoundaryStore:
                 self.run("UPDATE boundary_sessions SET state='expired' WHERE id=?", (row["id"],))
                 removed_sessions += 1
         return {"events": removed_events, "sessions": removed_sessions}
+
+
+def boundary_retention_days() -> int:
+    """BEHAVIOR_BOUNDARY_RETENTION_DAYS, default 7, clamped to 1-365."""
+    try:
+        days = int(os.getenv("BEHAVIOR_BOUNDARY_RETENTION_DAYS", "7"))
+    except ValueError:
+        days = 7
+    return max(1, min(365, days))
+
+
+def retention_status() -> dict[str, Any]:
+    return {"boundary_days": boundary_retention_days(),
+            "upload_policy": "storage-pressure, protects confirmed and pinned"}
+
+
+def _age_text(seconds: float) -> str:
+    seconds = int(seconds)
+    return f"{seconds} s" if seconds < 120 else f"{seconds // 60} min" if seconds < 7200 else f"{seconds // 3600} h"
+
+
+def camera_health(camera: dict[str, Any], *, source_configured: bool, last_event_at: str | None = None,
+                  unreviewed: int = 0, now: datetime | None = None) -> dict[str, Any]:
+    """Single health model for a boundary camera (API now, alerts later).
+
+    health: active | stale | offline | not_configured.
+    """
+    collector = camera["collector"]
+    view_valid = bool(camera.get("active_revision_id"))
+    beat = collector.get("last_heartbeat_at")
+    if not source_configured or not view_valid:
+        health, reason = "not_configured", ("No camera source configured" if not source_configured else "No approved view yet")
+    elif camera["desired_state"] == "stopped":
+        health, reason = "offline", "Collector is stopped"
+    elif not beat:
+        health, reason = "offline", "Collector has not reported"
+    elif collector.get("heartbeat_stale"):
+        try:
+            age = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(beat)).total_seconds()
+            health, reason = "stale", f"No report for {_age_text(max(age, 0))}"
+        except ValueError:
+            health, reason = "stale", "Last report time is unreadable"
+    else:
+        health, reason = "active", "Collector is reporting"
+    return {"id": camera["id"], "name": camera["name"], "health": health, "reason": reason,
+            "desired_state": camera["desired_state"], "collector_state": collector.get("state"),
+            "last_heartbeat_at": beat, "last_event_at": last_event_at, "unreviewed_count": unreviewed,
+            "view_valid": view_valid, "source_configured": bool(source_configured)}

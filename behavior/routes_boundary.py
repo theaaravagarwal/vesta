@@ -12,6 +12,7 @@ from .capture import validate_camera_id
 from .qualification import current_detector_binding, qualification_report
 from .common import event_obj, json_error
 from .store import Store
+from .store_boundary import camera_health
 
 
 def boundary_payload(store: Store, boundary_secrets: CameraSecrets, camera_id: str):
@@ -38,6 +39,19 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
                                            if camera["source_kind"] == "replay" else camera["rtsp_configured"])
             cameras.append(camera)
         return jsonify({"cameras": cameras})
+
+    @bp.get("/api/cameras/overview")
+    def boundary_camera_overview():
+        items = []
+        for camera in store.boundary_cameras():
+            configured = (bool(camera["replay_asset_id"] and store.replay_asset(camera["replay_asset_id"]))
+                          if camera["source_kind"] == "replay" else boundary_secrets.configured(camera["id"]))
+            last, unreviewed = store.boundary_event_summary(camera["id"])
+            items.append(camera_health(camera, source_configured=configured, last_event_at=last, unreviewed=unreviewed))
+        counts: dict[str, int] = {}
+        for item in items:
+            counts[item["health"]] = counts.get(item["health"], 0) + 1
+        return jsonify({"cameras": items, "counts": counts})
 
     @bp.get("/api/replay-assets")
     def boundary_replay_assets():

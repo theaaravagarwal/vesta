@@ -2365,5 +2365,63 @@
       el.reanalyze.title='Tracking event; model reanalysis unavailable.';
     }
   };
+  // --- cameras overview ---
+  const overview={timer:null};
+  const HEALTH_LABEL={active:'Active',stale:'Stale',offline:'Offline',not_configured:'Setup incomplete'};
+  function overviewVisible(){
+    const panel=q('#monitor-panel');
+    return panel&&!panel.hidden&&!document.hidden;
+  }
+  function overviewOpen(id){
+    dashboard.selectedId=id;
+    renderCameraSelect();
+    loadCameraDetail(id);
+  }
+  function renderOverview(data){
+    const list=q('#cameras-overview-list'),summary=q('#cameras-overview-summary');
+    clear(list);
+    const cams=Array.isArray(data.cameras)?data.cameras:[];
+    if(!cams.length){
+      summary.textContent='No cameras configured yet — add one in Camera setup.';
+      const li=document.createElement('li'),b=document.createElement('button');
+      b.type='button';b.className='button secondary';b.textContent='Go to Camera setup';
+      b.addEventListener('click',()=>setWorkspace('setup'));
+      li.append(b);list.append(li);
+      return;
+    }
+    const counts=data.counts||{};
+    const parts=Object.keys(HEALTH_LABEL).filter(k=>counts[k]).map(k=>counts[k]+' '+HEALTH_LABEL[k].toLowerCase());
+    summary.textContent=cams.length+(cams.length===1?' camera: ':' cameras: ')+parts.join(', ');
+    cams.forEach(cam=>{
+      const li=document.createElement('li');
+      li.className='camera-overview-row';
+      const name=document.createElement('strong');
+      name.textContent=cam.name||cam.id;
+      const badge=document.createElement('span');
+      badge.className='health-badge health-'+cam.health;
+      badge.textContent=(HEALTH_LABEL[cam.health]||cam.health)+(cam.health==='active'?'':' — '+cam.reason);
+      const meta=document.createElement('span');
+      meta.className='quiet';
+      meta.textContent='Last event: '+(cam.last_event_at?new Date(cam.last_event_at).toLocaleString():'none yet')+' · Unreviewed: '+cam.unreviewed_count;
+      const open=document.createElement('button');
+      open.type='button';open.className='button secondary';open.textContent='Open';
+      open.setAttribute('aria-label','Open '+(cam.name||cam.id));
+      open.addEventListener('click',()=>overviewOpen(cam.id));
+      li.append(name,badge,meta,open);
+      list.append(li);
+    });
+  }
+  async function loadOverview(){
+    if(!overviewVisible())return;
+    try{
+      renderOverview(await api('/api/cameras/overview'));
+    }catch(err){
+      q('#cameras-overview-summary').textContent='Camera overview unavailable: '+apiError(err,'retry later');
+    }
+  }
+  document.querySelectorAll('[data-view]').forEach(tab=>tab.addEventListener('click',()=>setTimeout(loadOverview,0)));
+  overview.timer=setInterval(loadOverview,10000);
+  loadOverview();
+  // --- end cameras overview ---
   Promise.all([loadSystem(),loadOutbox(),loadVideos(),loadCameras(),loadReplayAssets(),loadQualification()]);
 })();
