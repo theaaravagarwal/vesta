@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from behavior import Store, create_app
 from behavior.qualification import (
     REPORT_NAME,

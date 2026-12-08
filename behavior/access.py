@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import logging
 import os
 from dataclasses import dataclass
 from typing import Any
@@ -18,9 +19,10 @@ from urllib.parse import urlsplit
 
 IDENTITY_HEADER = "Tailscale-User-Login"
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+DEV_BYPASS = "VESTA_DEV_NO_AUTH"
 
 
-def _enabled(value: Any) -> bool:
+def _enabled(value: Any, name: str = "BEHAVIOR_TAILSCALE_AUTH") -> bool:
     if isinstance(value, bool):
         return value
     normalized = str(value).strip().lower()
@@ -28,7 +30,7 @@ def _enabled(value: Any) -> bool:
         return True
     if normalized in {"", "0", "false", "no", "off"}:
         return False
-    raise ValueError("BEHAVIOR_TAILSCALE_AUTH must be a boolean value")
+    raise ValueError(f"{name} must be a boolean value")
 
 
 def _canonical_https_origin(value: str) -> str:
@@ -58,6 +60,19 @@ class TailscaleAccess:
     def from_config(cls, config: dict[str, Any]) -> "TailscaleAccess":
         enabled = _enabled(config.get("BEHAVIOR_TAILSCALE_AUTH", os.getenv("BEHAVIOR_TAILSCALE_AUTH", "0")))
         if not enabled:
+            # Fail closed: an unauthenticated app must be an explicit choice.
+            if _enabled(config.get("TESTING", False), "TESTING"):
+                return cls(enabled=False)
+            if not _enabled(config.get(DEV_BYPASS, os.getenv(DEV_BYPASS, "0")), DEV_BYPASS):
+                raise RuntimeError(
+                    "Refusing to start without authentication. Either set BEHAVIOR_TAILSCALE_AUTH=1 with "
+                    "BEHAVIOR_TAILSCALE_ALLOWED_LOGIN and BEHAVIOR_TAILSCALE_CANONICAL_ORIGIN, or set "
+                    f"{DEV_BYPASS}=1 for a loopback-only development or experiment server."
+                )
+            logging.getLogger(__name__).warning(
+                "%s=1: AUTHENTICATION IS DISABLED. Every route is open to any client that can reach "
+                "this port. Bind to loopback only and never expose this process.", DEV_BYPASS,
+            )
             return cls(enabled=False)
         login = str(
             config.get(
@@ -86,15 +101,33 @@ class TailscaleAccess:
 
     def denial_reason(self, request: Any) -> str | None:
         """Return a generic-denial reason or ``None`` when the request is allowed."""
-        if not self.enabled:
-            return None
-        if not self._is_loopback(request.remote_addr):
-            return "untrusted upstream"
-        login = request.headers.get(IDENTITY_HEADER, "")
-        if not hmac.compare_digest(login, self.allowed_login or ""):
-            return "identity is not permitted"
+        if self.enabled:
+            if not self._is_loopback(request.remote_addr):
+                return "untrusted upstream"
+            login = request.headers.get(IDENTITY_HEADER, "")
+            if not hmac.compare_digest(login, self.allowed_login or ""):
+                return "identity is not permitted"
         if request.method in MUTATING_METHODS:
-            origin = request.headers.get("Origin")
-            if origin is not None and not hmac.compare_digest(origin, self.canonical_origin or ""):
+            return self._cross_site_reason(request)
+        return None
+
+    def _cross_site_reason(self, request: Any) -> str | None:
+        """CSRF guard for every mode: a mutation must prove it is same-origin.
+
+        Browsers always send at least one of these headers on a mutating
+        request and page scripts cannot forge either. Non-browser tooling must
+        send ``Origin`` matching the base URL it calls.
+        """
+        origin = request.headers.get("Origin")
+        fetch_site = request.headers.get("Sec-Fetch-Site")
+        if origin is None and fetch_site is None:
+            return "origin is required"
+        if fetch_site is not None and fetch_site != "same-origin":
+            return "cross-site request"
+        if origin is not None:
+            # Behind Tailscale Serve the backend sees plain http, so the
+            # configured HTTPS origin is the only trustworthy comparison.
+            expected = self.canonical_origin if self.enabled else request.host_url.rstrip("/")
+            if not hmac.compare_digest(origin, expected or ""):
                 return "origin is not permitted"
         return None

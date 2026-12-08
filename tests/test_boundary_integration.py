@@ -1,6 +1,7 @@
 """Independent behavioral checks for the fixed-camera crossing engine."""
 import unittest
 
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from behavior.boundary import CrossingEngine
 from pilot_fixture import _Tensor
 

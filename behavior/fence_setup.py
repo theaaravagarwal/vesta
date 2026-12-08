@@ -7,12 +7,15 @@ collector or enables production detection.
 from __future__ import annotations
 
 import json
+import logging
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, render_template
 
+from .common import MAX_LABEL_CHARS
 from .fence_geometry import validate_fences
 
 
@@ -94,6 +97,8 @@ def register_fence_setup(app, store, worker=None):
             if not camera_revision(camera_id, ref):
                 return _error("reference revision not found for camera", 404)
             geometry = validate_fences(data["fences"])
+            if any(len(f["id"]) > MAX_LABEL_CHARS or len(f["label"]) > MAX_LABEL_CHARS for f in geometry):
+                raise ValueError(f"fence id and label must be at most {MAX_LABEL_CHARS} characters")
         except (TypeError, ValueError) as exc:
             return _error(str(exc))
         ident = "fence_" + uuid.uuid4().hex
@@ -161,8 +166,9 @@ def register_fence_setup(app, store, worker=None):
             return _error("scene suggestion is busy", 409)
         try:
             regions = worker.analyzer.suggest_scene(Path(revision["image_path"]))
-        except Exception as exc:
-            return _error(f"scene suggestion failed: {exc}", 502)
+        except Exception:
+            logging.getLogger(__name__).exception("fence scene suggestion failed")
+            return _error("scene suggestion failed", 502)
         finally:
             if lock: lock.release()
         drafts = []

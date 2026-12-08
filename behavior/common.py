@@ -121,3 +121,11 @@ def event_obj(e, provenance: dict[str, Any] | None = None):
     if provenance:
         value["boundary_provenance"] = provenance
     return value
+
+
+# --- request hardening ---
+# Subprocess bounds: a stuck decoder must fail its job instead of pinning a thread.
+FFPROBE_TIMEOUT_S = 30
+FFMPEG_TIMEOUT_S = 600
+MAX_FREE_TEXT_CHARS = 2000
+MAX_LABEL_CHARS = 120

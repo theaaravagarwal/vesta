@@ -75,6 +75,18 @@ Default review URL: **http://127.0.0.1:33263/review**
 **Detection**
 - `REQUIRE_GPU` (default `1`; `0` allows CPU fallback)
 
+**Access (fail-closed)**
+- The app refuses to start unless authentication is configured. Production sets
+  `BEHAVIOR_TAILSCALE_AUTH=1`, `BEHAVIOR_TAILSCALE_ALLOWED_LOGIN`, and
+  `BEHAVIOR_TAILSCALE_CANONICAL_ORIGIN`; see
+  [Tailscale access](docs/context/tailscale-access.md).
+- `VESTA_DEV_NO_AUTH=1` disables authentication for a loopback-only development
+  server and logs a warning at startup. `./run.sh` sets it unless you set it yourself.
+- Every `POST`, `PUT`, `PATCH`, or `DELETE` must come from the same origin.
+  Browsers prove this with `Sec-Fetch-Site`/`Origin`; scripts must send an
+  `Origin` header equal to the base URL they call (for example
+  `curl -H "Origin: http://127.0.0.1:33263" ...`).
+
 Example (CPU fallback + custom LLM endpoint):
 
 ```bash

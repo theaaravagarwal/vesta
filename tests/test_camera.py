@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from behavior import Store, create_app
 from behavior.common import job_row, video_row
 from behavior.capture import CameraAdmissionFull, CameraQueue, CameraQueueLimits

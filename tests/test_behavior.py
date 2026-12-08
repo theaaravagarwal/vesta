@@ -11,6 +11,7 @@ from urllib.error import HTTPError
 from unittest.mock import patch
 
 os.environ.setdefault("BEHAVIOR_VLM_RETRY_BACKOFF_S", "0")
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from evaluation.export_candidates import export as export_candidates
 
 import behavior
@@ -236,7 +237,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(clip_response.status_code, 200)
         clip_response.close()
 
-    def test_tailscale_access_is_disabled_by_default_for_local_development(self):
+    def test_dev_bypass_serves_local_development_without_tailscale_identity(self):
         self.assertEqual(self.client.get("/review").status_code, 200)
 
     def test_tailscale_access_denies_missing_wrong_and_non_loopback_identity(self):
@@ -288,7 +289,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(client.get("/api/videos/not-a-video/media", headers=headers).status_code, 404)
         self.assertEqual(client.get("/static/review.js").status_code, 403)
 
-    def test_tailscale_access_rejects_cross_origin_mutations_but_allows_authenticated_cli(self):
+    def test_tailscale_access_requires_canonical_origin_on_every_mutation(self):
         app = create_app(
             {
                 "BEHAVIOR_STORE": Store(self.temp / "secured-origin"),
@@ -300,6 +301,7 @@ class BehaviorTests(unittest.TestCase):
             }
         )
         client = app.test_client()
+        client.environ_base.pop("HTTP_SEC_FETCH_SITE")
         headers = {"Tailscale-User-Login": "aarav"}
         self.assertEqual(
             client.post("/api/videos/not-a-video/cancel", headers={**headers, "Origin": "https://other.example"}).status_code,
@@ -309,7 +311,8 @@ class BehaviorTests(unittest.TestCase):
             client.post("/api/videos/not-a-video/cancel", headers={**headers, "Origin": "https://vesta.mesh.example"}).status_code,
             404,
         )
-        self.assertEqual(client.post("/api/videos/not-a-video/cancel", headers=headers).status_code, 404)
+        # Command-line tools must send the canonical Origin; a bare request is refused.
+        self.assertEqual(client.post("/api/videos/not-a-video/cancel", headers=headers).status_code, 403)
 
     def test_tailscale_access_requires_complete_valid_production_configuration(self):
         with self.assertRaisesRegex(ValueError, "ALLOWED_LOGIN"):

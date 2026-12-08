@@ -9,6 +9,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from behavior import Store, create_app
 from behavior.boundary import (BoundaryCollectorService, CameraSecrets, Crossing, CrossingEngine,
                                ReplayDiagnosticTrace, _LatestCaptureReader)

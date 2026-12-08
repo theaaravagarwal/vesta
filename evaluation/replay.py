@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import subprocess
 import time
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 from metrics import validate_manifest
 
@@ -53,6 +54,9 @@ for clip in manifest["clips"]:
             "--show-error",
             "--max-time",
             "120",
+            # The server rejects mutations without a same-origin Origin header.
+            "-H",
+            "Origin: {0.scheme}://{0.netloc}".format(urlsplit(a.base_url)),
             "-F",
             f"video=@{path}",
             a.base_url.rstrip("/") + "/api/videos",

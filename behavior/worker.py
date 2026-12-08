@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
 import subprocess
 import threading
+import time
 import uuid
 from pathlib import Path
 
 
 from .analyzer import EVENT_POLICY, STRIDE_S, WINDOW_S, TemporalAnalyzer
-from .common import _json, utcnow
+from .common import FFMPEG_TIMEOUT_S, _json, utcnow
 from .store import Store
 
 
@@ -48,6 +50,7 @@ class BehaviorWorker:
         self.stop_event = threading.Event()
         self.thread = None
         self.model_lock = threading.Lock()
+        self.storage = None  # last cleanup() result; GET /api/system reports it without deleting
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -58,8 +61,15 @@ class BehaviorWorker:
         self.thread.start()
 
     def loop(self):
+        next_cleanup = 0.0
         while not self.stop_event.is_set():
             self.store.job_event.clear()
+            if time.monotonic() >= next_cleanup:
+                next_cleanup = time.monotonic() + 60
+                try:
+                    self.storage = self.store.cleanup()
+                except Exception:
+                    logging.getLogger(__name__).exception("storage cleanup failed")
             row = self.store.one(
                 "SELECT * FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1"
             )
@@ -178,7 +188,7 @@ class BehaviorWorker:
             try:
                 temporary = self.store.media / f"{v['id']}.normalizing.mp4"
                 subprocess.run(["ffmpeg", "-y", "-i", str(path), "-map", "0:v:0?", "-map", "0:a?", *_H264_ARGS, str(temporary)],
-                               capture_output=True, check=True)
+                               capture_output=True, check=True, timeout=FFMPEG_TIMEOUT_S)
                 if not temporary.is_file() or not temporary.stat().st_size:
                     raise RuntimeError("normalization produced no media")
                 temporary.replace(normalized)
@@ -345,7 +355,7 @@ class BehaviorWorker:
         start = max(0, e["start_s"] - 2.5)
         end = min(float(v["duration_s"]), e["end_s"] + 2.5)
         subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", v["path"], *_H264_ARGS, str(clip)],
-                       capture_output=True, check=True)
+                       capture_output=True, check=True, timeout=FFMPEG_TIMEOUT_S)
         self.store.insert("events", {
             "id": eid, "video_id": v["id"], "start_s": e["start_s"], "end_s": e["end_s"], "action": e["action"],
             "description": e["description"],

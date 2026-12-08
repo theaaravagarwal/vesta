@@ -30,4 +30,5 @@ def create_app():
     logging.getLogger(__name__).warning(
         "Experiment runtime %s selected variant %s", runtime, config_version()
     )
-    return behavior_app({"BEHAVIOR_RUNTIME": runtime})
+    # Loopback-only experiment process: authentication is explicitly bypassed.
+    return behavior_app({"BEHAVIOR_RUNTIME": runtime, "VESTA_DEV_NO_AUTH": True})

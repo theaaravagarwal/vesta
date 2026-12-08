@@ -86,6 +86,12 @@ def create_app(config: dict | None = None) -> Flask:
     def http_error(exc):
         return json_error(exc.description, exc.code or 500)
 
+    @app.errorhandler(Exception)
+    def internal_error(exc):
+        # Log the traceback; never send exception text (paths, SQL) to a client.
+        app.logger.error("unhandled error on %s %s", request.method, request.path, exc_info=exc)
+        return json_error("internal error", 500)
+
     bp = behavior_blueprint(store, worker, camera_queue, boundary_secrets)
     app.register_blueprint(bp)
 

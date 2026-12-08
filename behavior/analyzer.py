@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-from .common import _valid_scene, _json
+from .common import FFMPEG_TIMEOUT_S, FFPROBE_TIMEOUT_S, _valid_scene, _json
 
 
 WINDOW_S, STRIDE_S, SAMPLE_FPS = 8.0, 4.0, 2.0
@@ -161,7 +161,7 @@ class TemporalAnalyzer:
 
     def metadata(self, path: Path) -> float:
         p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True, check=True, timeout=FFPROBE_TIMEOUT_S)
         return float(p.stdout.strip())
 
     def frames(self, path: Path, out: Path, start: float, end: float) -> list[Path]:
@@ -169,7 +169,7 @@ class TemporalAnalyzer:
         # timestamps are encoded in filenames and generated chronologically.
         subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", str(path),
                         "-vf", f"fps={SAMPLE_FPS},scale='min(768,iw)':-2", str(out / "%06d.jpg")],
-                       capture_output=True, check=True)
+                       capture_output=True, check=True, timeout=FFMPEG_TIMEOUT_S)
         return sorted(out.glob("*.jpg"))
 
     def track_video(self, path: Path, out: Path, duration: float) -> list[dict]:

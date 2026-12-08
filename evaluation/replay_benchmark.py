@@ -396,8 +396,10 @@ class ReplayRunner:
     def start_isolated_service(self) -> None:
         """Start a private Flask/SQLite service when no URL was supplied."""
         from behavior import create_app
+        # No port is public: the in-process client and optional browser server
+        # are loopback-only, so this isolated app uses the development bypass.
         app = create_app({"BEHAVIOR_RUNTIME": self.runtime, "BEHAVIOR_START_WORKER": False,
-                          "BEHAVIOR_ANALYZER": None,
+                          "VESTA_DEV_NO_AUTH": True, "BEHAVIOR_ANALYZER": None,
                           "BEHAVIOR_BOUNDARY_YOLO_MODEL": self._runtime_model_path,
                           "BEHAVIOR_BOUNDARY_DETECTOR_CONFIG": self._runtime_detector_config})
         self._app = app
@@ -405,6 +407,7 @@ class ReplayRunner:
         # isolated SQLite store with the collector process.  No port is bound,
         # so a benchmark cannot accidentally reach the production service.
         self._client = app.test_client()
+        self._client.environ_base["HTTP_SEC_FETCH_SITE"] = "same-origin"  # pass the CSRF guard
         if self.serve_browser:
             # Loopback only: this endpoint is for a locally launched browser
             # exercising the same isolated SQLite store, never a public bind.

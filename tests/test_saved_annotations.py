@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import app_defaults  # noqa: F401  (dev auth bypass + same-origin test client)
 from behavior import create_app
 from behavior.saved_annotations import annotation_path
 

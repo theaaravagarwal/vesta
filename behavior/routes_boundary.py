@@ -63,8 +63,8 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
     def boundary_camera_put(camera_id):
         try:
             validate_camera_id(camera_id)
-            store.boundary_update_config(camera_id, request.get_json(force=True))
-        except Exception as exc:
+            store.boundary_update_config(camera_id, request.get_json(silent=True))
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify(payload(camera_id))
 
@@ -77,7 +77,7 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
             if not camera or (camera["source_kind"] == "rtsp" and not boundary_secrets.configured(camera_id)) or (camera["source_kind"] == "replay" and not camera["replay_asset_id"]):
                 return json_error("selected source is not configured locally", 409)
             store.boundary_set_desired(camera_id, "setup")
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify(payload(camera_id)), 202
 
@@ -94,11 +94,11 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
     def boundary_reference_view(camera_id):
         try:
             validate_camera_id(camera_id)
-            data = request.get_json(force=True)
+            data = request.get_json(silent=True)
             if not isinstance(data, dict) or set(data) - {"preview_id", "lines"} or "preview_id" not in data:
                 raise ValueError("reference view requires preview_id and optional lines")
             revision = store.boundary_create_revision(camera_id, data["preview_id"], data.get("lines"))
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify({"revision": revision, **(payload(camera_id) or {})}), 201
 
@@ -106,12 +106,12 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
     def boundary_reference_register(camera_id):
         try:
             validate_camera_id(camera_id)
-            data = request.get_json(force=True)
+            data = request.get_json(silent=True)
             if not isinstance(data, dict) or set(data) != {"preview_id"}:
                 raise ValueError("registration requires preview_id")
             # The sidecar owns OpenCV work; this only persists a bounded request.
             store.boundary_request_registration(camera_id, data["preview_id"])
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify(payload(camera_id)), 202
 
@@ -128,7 +128,7 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
         try:
             validate_camera_id(camera_id)
             store.boundary_approve_revision(camera_id, revision_id)
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify(payload(camera_id))
 
@@ -151,7 +151,7 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
                 store.boundary_set_desired(camera_id, "stopped")
             else:
                 return json_error("collector action is invalid", 404)
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         # This response reports the last sidecar heartbeat. `desired_state` is
         # separate because the HTTP request cannot claim capture has started.
@@ -175,7 +175,7 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
             if not isinstance(data, dict) or set(data) - {"name", "split"}:
                 raise ValueError("test session accepts optional name and split")
             session = store.boundary_test_start(camera_id, data.get("name"), data.get("split", "development"))
-        except Exception as exc:
+        except ValueError as exc:
             return json_error(str(exc))
         return jsonify({"session": session, **(payload(camera_id) or {})}), 202
 
@@ -204,8 +204,8 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
             session = store.boundary_session(camera_id, session_id)
             if not session or not session["is_test"]:
                 return json_error("test session not found", 404)
-            crossing_id = store.boundary_expected_crossing(session_id, request.get_json(force=True))
-        except Exception as exc:
+            crossing_id = store.boundary_expected_crossing(session_id, request.get_json(silent=True))
+        except ValueError as exc:
             return json_error(str(exc), 409 if "frozen" in str(exc) else 400)
         return jsonify({"id": crossing_id, "session": store.boundary_session(camera_id, session_id)}), 201
 
@@ -215,8 +215,8 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
             existing = store.one("SELECT 1 FROM boundary_session_expected_crossings WHERE id=? AND session_id=?", (crossing_id, session_id))
             if not existing:
                 return json_error("expected crossing not found", 404)
-            store.boundary_expected_crossing(session_id, request.get_json(force=True), crossing_id)
-        except Exception as exc:
+            store.boundary_expected_crossing(session_id, request.get_json(silent=True), crossing_id)
+        except ValueError as exc:
             return json_error(str(exc), 409 if "frozen" in str(exc) else 400)
         return jsonify(store.boundary_session(camera_id, session_id))
 
@@ -233,8 +233,8 @@ def register_boundary_routes(bp: Blueprint, store: Store, boundary_secrets: Came
     @bp.post("/api/cameras/<camera_id>/test-sessions/<session_id>/ordinary-intervals")
     def boundary_ordinary_create(camera_id, session_id):
         try:
-            interval_id = store.boundary_ordinary_interval(session_id, request.get_json(force=True))
-        except Exception as exc:
+            interval_id = store.boundary_ordinary_interval(session_id, request.get_json(silent=True))
+        except ValueError as exc:
             return json_error(str(exc), 409 if "frozen" in str(exc) else 400)
         return jsonify({"id": interval_id, "session": store.boundary_session(camera_id, session_id)}), 201
 

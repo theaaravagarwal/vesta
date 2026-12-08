@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import uuid
 from datetime import datetime, timezone
@@ -14,7 +15,8 @@ from werkzeug.utils import secure_filename
 from .analyzer import inference_health
 from .boundary import CameraSecrets
 from .capture import CameraAdmissionFull, CameraQueue, validate_camera_id, validate_chunk_id, validate_session_id
-from .common import _json, _valid_scene, event_obj, insert_row, job_row, json_error, utcnow, video_row
+from .common import (FFMPEG_TIMEOUT_S, MAX_FREE_TEXT_CHARS, MAX_LABEL_CHARS, _json, _valid_scene, event_obj,
+                     insert_row, job_row, json_error, utcnow, video_row)
 from .routes_boundary import boundary_payload
 from .store import Store
 from .store_boundary import retention_status
@@ -25,14 +27,19 @@ ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".webm"}
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
 MAX_CAMERA_CHUNK_BYTES = 128 * 1024 * 1024
 MAX_CAMERA_MULTIPART_OVERHEAD_BYTES = 128 * 1024
+log = logging.getLogger(__name__)
 
 
 def grab_frame(path: Path, frame: Path, duration: float) -> None:
     """Write a representative still; the command takes no user-controlled strings."""
-    subprocess.run(
-        ["ffmpeg", "-y", "-ss", str(min(duration / 2, 2)), "-i", str(path), "-frames:v", "1", str(frame)],
-        capture_output=True,
-    )
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-ss", str(min(duration / 2, 2)), "-i", str(path), "-frames:v", "1", str(frame)],
+            capture_output=True, timeout=FFMPEG_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        # The still is best effort, like a non-zero ffmpeg exit above.
+        log.warning("frame grab timed out for %s", path.name)
 
 
 def queue_job(store: Store, video_id: str, job_type: str) -> str:
@@ -119,9 +126,10 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
             return json_error("video too large", 413)
         try:
             duration = worker.analyzer.metadata(path)
-        except Exception as e:
+        except Exception:
             path.unlink(missing_ok=True)
-            return json_error(f"invalid video: {e}")
+            log.warning("upload metadata probe failed", exc_info=True)
+            return json_error("invalid video")
         frame = store.frames / f"{vid}.jpg"
         grab_frame(path, frame, duration)
         _, jid, _ = create_video_job(
@@ -195,8 +203,9 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
                 "camera": store.camera(camera_id),
                 "duplicate": duplicate,
             }), 202
-        except Exception as exc:
-            return json_error(f"invalid camera video: {exc}")
+        except Exception:
+            log.warning("camera chunk ingest failed", exc_info=True)
+            return json_error("invalid camera video")
         finally:
             # Only a successfully admitted record owns its source and frame.
             if not store.one("SELECT 1 FROM videos WHERE id=?", (vid,)):
@@ -310,15 +319,18 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
         v = store.one("SELECT * FROM videos WHERE id=?", (vid,))
         if not v:
             return json_error("video not found", 404)
+        data = request.get_json(silent=True)
         try:
-            regions, schedule = _valid_scene(request.get_json(force=True))
-        except Exception as e:
+            regions, schedule = _valid_scene(data)
+        except ValueError as e:
             return json_error(str(e))
+        if any(len(r["id"]) > MAX_LABEL_CHARS or len(r["label"]) > MAX_LABEL_CHARS for r in regions):
+            return json_error(f"region id and label must be at most {MAX_LABEL_CHARS} characters")
         store.run(
             "UPDATE videos SET scene_status=?,scene_approved=?,regions=?,schedule=?,scene_error=NULL,scene_version=scene_version+1 WHERE id=?",
             (
-                "approved" if request.json["approved"] else "suggested",
-                int(request.json["approved"]),
+                "approved" if data["approved"] else "suggested",
+                int(data["approved"]),
                 _json(regions),
                 _json(schedule) if schedule else None,
                 vid,
@@ -333,7 +345,7 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
         e = store.one("SELECT * FROM events WHERE id=?", (eid,))
         if not e:
             return json_error("event not found", 404)
-        data = request.get_json(force=True)
+        data = request.get_json(silent=True)
         allowed = {"review_status", "pinned", "correction"}
         if not isinstance(data, dict) or any(k not in allowed for k in data):
             return json_error("invalid event update")
@@ -347,6 +359,8 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
             return json_error("pinned must be boolean")
         if "correction" in data and not isinstance(data["correction"], str):
             return json_error("correction must be string")
+        if len(data.get("correction", "")) > MAX_FREE_TEXT_CHARS:
+            return json_error(f"correction must be at most {MAX_FREE_TEXT_CHARS} characters")
         if data:
             store.run(
                 "UPDATE events SET "
@@ -376,10 +390,11 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
 
     @bp.get("/api/system")
     def system():
-        s = store.cleanup()
+        # Read-only: eviction runs on upload/chunk admission and periodically in the worker.
+        last = getattr(worker, "storage", None) or {"paused": False, "message": ""}
         return jsonify(
             {
-                "storage": s,
+                "storage": {**store.system(), "paused": last["paused"], "message": last["message"]},
                 "worker": {"alive": bool(worker.thread and worker.thread.is_alive())},
                 "model": getattr(worker.analyzer, "model_name", "unknown"),
                 # Zero-event runs still need to record which variant produced them.
