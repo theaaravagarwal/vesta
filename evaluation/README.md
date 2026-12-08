@@ -235,3 +235,18 @@ must straddle the finite segment; missing, obscured, and exactly-on-line points
 cannot silently become reviewed crossings. Audit the raw frame alignment and
 physical event before converting any proposal into a label. See
 [source acquisition and limitations](../docs/context/public-tracking-sources.md).
+
+## One-command simulation
+
+`scripts/sim.sh <label> <vlm-model> <manifest> [ENV=VALUE ...]` starts an isolated
+loopback experiment server on a fresh runtime, replays every clip in the manifest,
+and writes predictions, both scores and wall time to `runs/sim-<label>/`. Set
+`VESTA_HOST_ENV` to a host env file to reuse its model paths; tailnet auth and
+phone alerts are always disabled for the run. Variants are plain env overrides:
+
+```bash
+VESTA_HOST_ENV=~/.config/vesta-app/host.env scripts/sim.sh uca-7b qwen2.5vl:7b \
+  datasets/uca-demo/manifest.json BEHAVIOR_VLM_JSON_FALLBACK=1 BEHAVIOR_EVENT_POLICY=observable-v3
+```
+
+A score from a small development set is a smoke check, not an accuracy claim.
