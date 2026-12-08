@@ -92,6 +92,22 @@ references, and the first-render acknowledgement. The UI owns the manual
 staging/review flow. The artifact is the handoff between them and is suitable
 for audit without trusting model output as ground truth.
 
+### Crossing descriptions (advisory)
+
+Each stored crossing gets an outbox row (`pending_integration`, kind
+`candidate`) in the same transaction as the event, so the alert path never
+waits on a model. When `BEHAVIOR_ENRICH_CROSSINGS=1`, or the variable is unset
+and `BEHAVIOR_VLM_BASE_URL` or `LLAMACPP_BASE_URL` is set explicitly, the same
+transaction also queues an `enrich` job (`jobs.type`/`kind` = `enrich`,
+`jobs.video_id` = the event id). The web worker sends the last two pre-crossing
+and first two post-crossing evidence frames to the configured VLM once, asking
+only for directly visible details (no identity, intent, authorization, or
+risk). The result is stored as `ai_description` with `enrichment_status`
+`done`; any failure is `failed` with the reason on the job and the event, and
+is not retried. The UI labels it "AI description (advisory, not reviewed)";
+review controls are unchanged. Upload candidates stay `none`.
+`BEHAVIOR_ENRICH_TIMEOUT_S` (default 60) bounds the request.
+
 ## Compute-host rollout (not a completed pilot)
 
 The collector is a separate user service so a web restart cannot interrupt an

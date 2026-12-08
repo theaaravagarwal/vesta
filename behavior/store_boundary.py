@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -17,7 +18,16 @@ from typing import Any
 from .capture import validate_camera_id
 from .boundary import PREVIEW_ID, VIEW_ID, validate_id, validate_lines
 from .replay_source import validate_replay_asset_id
-from .common import _json, insert_row, utcnow, video_row
+from .common import _json, insert_row, job_row, utcnow, video_row
+
+
+def enrich_crossings_enabled() -> bool:
+    """Read at call time: the collector process creates events and owns this decision."""
+    raw = os.getenv("BEHAVIOR_ENRICH_CROSSINGS", "").strip()
+    if raw:
+        return raw == "1"
+    # TemporalAnalyzer always has a fallback URL, so "configured" means explicitly set.
+    return bool(os.getenv("BEHAVIOR_VLM_BASE_URL") or os.getenv("LLAMACPP_BASE_URL"))
 
 
 def _homography(source, target, max_side: float, nfeatures: int):
@@ -696,6 +706,17 @@ class BoundaryStore:
                               crossing.direction, started, observed, published, None, _json(refs["pre"]), _json(refs["post"]), tracker_model,
                               int(evidence_partial), media_timestamp_s,
                               _json({"pre": pre_media_timestamps or [], "post": post_media_timestamps or []})))
+                # The alert row is written with the event, before and independent of enrichment.
+                insert_row(conn, "outbox", {
+                    "id": uuid.uuid4().hex, "event_id": event_id, "created_at": now, "status": "pending_integration",
+                    "action": f"boundary_entry ({crossing.direction})", "kind": "candidate", "camera_id": camera_id,
+                }, or_ignore=True)
+                if enrich_crossings_enabled():
+                    conn.execute("UPDATE events SET enrichment_status='queued' WHERE id=?", (event_id,))
+                    # jobs.video_id has no FK; enrich jobs store the bare event id there. It never
+                    # matches a videos.id (boundary videos are `boundary_<event_id>`), and type='enrich'
+                    # keeps them out of every type='analysis' video/job query.
+                    insert_row(conn, "jobs", {**job_row(uuid.uuid4().hex, event_id, now, "enrich"), "kind": "enrich"})
                 conn.commit()
             except Exception:
                 conn.rollback()

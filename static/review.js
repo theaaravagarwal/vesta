@@ -530,6 +530,7 @@
     uncertaintyCopy.textContent = event.uncertainty || 'No uncertainty explanation was returned.';
     uncertainty.append(uncertaintyTitle,uncertaintyCopy);
     card.append(uncertainty);
+    appendAiDescription(card,event);
     const actions = document.createElement('div');
     actions.className = 'event-actions';
     actions.append(makeButton('Seek source','secondary',() => seekTo(event.start_s)), makeButton(event.review_status === 'confirmed' ? 'Confirmed' : 'Confirm', event.review_status === 'confirmed' ? 'primary' : 'secondary', () => updateEvent(event.id,{
@@ -1973,7 +1974,7 @@
       shown=events.slice(0,3),
       fingerprint=shown.map(event=>{
         const provenance=event.boundary_provenance||{};
-        return [event.id,event.camera_id,event.action,event.clip_url,provenance.source_observed_at_s,provenance.direction,provenance.evidence_partial,provenance.dashboard_render_ack_received_at_s].join('|');
+        return [event.id,event.camera_id,event.action,event.clip_url,provenance.source_observed_at_s,provenance.direction,provenance.evidence_partial,provenance.dashboard_render_ack_received_at_s,event.enrichment_status].join('|');
       }).join('~');
       if(target.dataset.eventsFingerprint===fingerprint){
         shown.forEach(event=>acknowledgeMonitorEvent(event,target.querySelector('[data-event-id=\"'+CSS.escape(event.id)+'\"]')));
@@ -2004,6 +2005,7 @@
           setWorkspace('review');
           if(event.video_id)await selectVideo(event.video_id);
         }));
+        appendAiDescription(card,event);
         target.append(card);
         acknowledgeMonitorEvent(event,card);
       });
@@ -2513,5 +2515,38 @@
     },3000);
   })();
   // --- end live view ---
+  // --- crossing enrichment ---
+  // Advisory VLM description of crossing evidence. Model text is set via textContent only.
+  function appendAiDescription(card,event){
+    const status=event&&event.enrichment_status;
+    if(!status||status==='none')return;
+    const block=document.createElement('div');
+    block.className='uncertainty-block ai-description';
+    const title=document.createElement('strong');
+    title.textContent='AI description (advisory, not reviewed)';
+    block.append(title);
+    const line=text=>{
+      const p=document.createElement('p');
+      p.textContent=text;
+      block.append(p);
+    };
+    const ai=event.ai_description;
+    if(status==='queued')line('Description pending…');
+    else if(status==='done'&&ai&&typeof ai==='object'){
+      line(String(ai.description||''));
+      const details=Array.isArray(ai.visible_details)?ai.visible_details:[];
+      if(details.length){
+        const list=document.createElement('ul');
+        details.forEach(text=>{
+          const li=document.createElement('li');
+          li.textContent=String(text);
+          list.append(li);
+        });
+        block.append(list);
+      }
+      if(ai.uncertainty)line('Uncertainty: '+String(ai.uncertainty));
+    }else line('Description unavailable ('+(event.enrichment_error||'no description returned')+')');
+    card.append(block);
+  }
   Promise.all([loadSystem(),loadOutbox(),loadVideos(),loadCameras(),loadReplayAssets(),loadQualification()]);
 })();

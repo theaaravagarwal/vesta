@@ -466,3 +466,74 @@ class TemporalAnalyzer:
         _valid_scene({"approved": False, "regions": regions, "schedule": None})
         return regions
 
+
+    # --- crossing enrichment ---
+    # The ask and the prohibition are separate so tests can check the ask alone.
+    CROSSING_ASK = (
+        "These frames come from a fixed camera just before and just after a tracker reported a person "
+        "crossing a configured line. Describe only what is directly visible in the frames: clothing "
+        "colors, carried objects, posture, movement direction in the image, and lighting or visibility."
+    )
+    CROSSING_LIMITS = (
+        "Do not guess who the person is, why they are there, whether they are allowed, or how risky "
+        "they are; never give scores or probabilities. If something is unclear, say so in uncertainty."
+    )
+
+    def describe_crossing(self, frames: list[bytes], context: str) -> dict:
+        """One advisory VLM description of crossing evidence frames; raises on any failure."""
+        import urllib.error
+        import urllib.request
+
+        if not frames:
+            raise RuntimeError("no evidence frames")
+        schema = {
+            "type": "object",
+            "required": ["description", "visible_details", "uncertainty"],
+            "additionalProperties": False,
+            "properties": {
+                "description": {"type": "string", "minLength": 1, "maxLength": 300},
+                "visible_details": {"type": "array", "maxItems": 5, "items": {"type": "string", "maxLength": 160}},
+                "uncertainty": {"type": "string", "maxLength": 300},
+            },
+        }
+        text = (f"{self.CROSSING_ASK} {self.CROSSING_LIMITS} Context: {context} "
+                "Return JSON {description, visible_details, uncertainty}.")
+        images = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(f).decode()}}
+                  for f in frames]
+        body = _json({
+            "model": self.model_name,
+            "messages": [{"role": "user", "content": [{"type": "text", "text": text}, *images]}],
+            "temperature": 0.1,
+            "max_tokens": 400,
+            "response_format": {"type": "json_schema", "json_schema": {"name": "crossing_description", "strict": True, "schema": schema}},
+        }).encode()
+        req = urllib.request.Request(self.base_url + "/v1/chat/completions", data=body,
+                                     headers={"Content-Type": "application/json"})
+        # A crossing description should never hold the worker as long as a full analysis window.
+        timeout = float(os.getenv("BEHAVIOR_ENRICH_TIMEOUT_S", "60"))
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                data = json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"model request failed: HTTP {exc.code}") from exc
+        except Exception as exc:
+            raise RuntimeError(f"model request failed: {exc}") from exc
+        try:
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
+        except Exception as exc:
+            raise RuntimeError("malformed model response") from exc
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError("model output truncated")
+        try:
+            parsed = json.loads(content) if isinstance(content, str) else content
+        except ValueError as exc:
+            raise RuntimeError("model returned invalid JSON") from exc
+        details = parsed.get("visible_details") if isinstance(parsed, dict) else None
+        if (not isinstance(parsed, dict) or set(parsed) != {"description", "visible_details", "uncertainty"}
+                or not isinstance(parsed["description"], str) or not 1 <= len(parsed["description"].strip()) <= 300
+                or not isinstance(parsed["uncertainty"], str) or len(parsed["uncertainty"]) > 300
+                or not isinstance(details, list) or len(details) > 5
+                or any(not isinstance(d, str) or len(d) > 160 for d in details)):
+            raise RuntimeError("model output did not match the description schema")
+        return parsed

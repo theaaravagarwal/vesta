@@ -86,6 +86,19 @@ def job_row(job_id: str, video_id: str, now: str, job_type: str = "analysis") ->
             "stage": "queued", "error": None, "created_at": now, "updated_at": now, "cancelled": 0}
 
 
+def _enrichment(e) -> dict[str, Any]:
+    """Advisory crossing description; a failed run stores {"error": reason} instead."""
+    status = e["enrichment_status"] or "none"
+    try:
+        stored = json.loads(e["ai_description"]) if e["ai_description"] else None
+    except ValueError:
+        stored = None
+    failed = status == "failed" and isinstance(stored, dict)
+    return {"enrichment_status": status,
+            "ai_description": stored if status == "done" else None,
+            "enrichment_error": stored.get("error") if failed else None}
+
+
 def event_obj(e, provenance: dict[str, Any] | None = None):
     value = {
         "id": e["id"],
@@ -103,6 +116,7 @@ def event_obj(e, provenance: dict[str, Any] | None = None):
         "clip_url": f"/api/events/{e['id']}/clip",
         "model": e["model"],
         "config_version": e["config_version"],
+        **_enrichment(e),
     }
     if provenance:
         value["boundary_provenance"] = provenance

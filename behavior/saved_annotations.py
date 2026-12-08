@@ -133,7 +133,7 @@ def register_saved_annotations(app, store):
             if not v['duration_s'] or not 0 < float(v['duration_s']) <= 3600: return jsonify(error='Clip must be at most one hour'),422
             existing=store.one("SELECT * FROM jobs WHERE video_id=? AND status IN ('queued','processing')",(vid,))
             if existing: return jsonify(error='This video already has an active job'),409
-            if store.one("SELECT count(*) AS n FROM jobs WHERE status IN ('queued','processing')")['n']>=8:
+            if store.one("SELECT count(*) AS n FROM jobs WHERE status IN ('queued','processing') AND kind<>'enrich'")['n']>=8:
                 return jsonify(error='Analysis queue is full'),429
             now=datetime.now(timezone.utc).isoformat();jid=uuid.uuid4().hex
             store.run('INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES (?,?,?,?,?,?,?,?,?,?)',(jid,vid,'annotations','queued',0,'queued',None,now,now,0))

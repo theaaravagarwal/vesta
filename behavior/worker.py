@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
@@ -82,6 +83,9 @@ class BehaviorWorker:
             self.setjob(jid, status="cancelled", stage="cancelled")
             return
         self.setjob(jid, status="processing", stage="preparing", progress=2)
+        if j["kind"] == "enrich":
+            run_enrich(self, j)  # handles its own failures; never touches videos/analysis rows
+            return
         try:
             if j["type"] == "annotations":
                 from .saved_annotations import run_annotation_job
@@ -420,3 +424,39 @@ def _merge(events, gap=None):
         else:
             out.append(e)
     return sorted(out, key=lambda x: x["start_s"])
+
+
+# --- crossing enrichment ---
+ENRICH_FRAMES_PER_SIDE = 2
+
+
+def run_enrich(worker: BehaviorWorker, job) -> None:
+    """Single attempt to add an advisory description to a stored crossing event.
+
+    The alert outbox row already exists; this only fills ai_description. Any
+    failure marks the event 'failed' with the reason and the job 'error'.
+    """
+    event_id = job["video_id"]  # enrich jobs store the event id here (see create_boundary_event)
+    store = worker.store
+    try:
+        row = store.one("SELECT * FROM boundary_event_provenance WHERE event_id=?", (event_id,))
+        if not row:
+            raise RuntimeError("crossing event not found")
+        folder = store.boundary_evidence / event_id
+        names = (json.loads(row["pre_frames"])[-ENRICH_FRAMES_PER_SIDE:]
+                 + json.loads(row["post_frames"])[:ENRICH_FRAMES_PER_SIDE])
+        frames = [(folder / name).read_bytes() for name in names if (folder / name).is_file()]
+        if not frames:
+            raise RuntimeError("no evidence frames")
+        context = (f"{len(frames)} frames in time order; the tracker reported image direction "
+                   f"{row['direction']} across the configured line.")
+        worker.setjob(job["id"], stage="describing", progress=30)
+        with worker.model_lock:
+            result = worker.analyzer.describe_crossing(frames, context)
+        store.run("UPDATE events SET ai_description=?,enrichment_status='done' WHERE id=?", (_json(result), event_id))
+        worker.setjob(job["id"], status="done", stage="done", progress=100)
+    except Exception as exc:
+        reason = (str(exc) or type(exc).__name__)[:200]
+        store.run("UPDATE events SET ai_description=?,enrichment_status='failed' WHERE id=?",
+                  (_json({"error": reason}), event_id))
+        worker.setjob(job["id"], status="error", stage="error", error=reason, progress=100)
