@@ -1341,6 +1341,7 @@
   }
   async function cancelAnalysis(){
     if(!state.selectedId)return;
+    if(!confirm('Cancel this analysis job? Work in progress will be discarded.'))return;
     try{
       el.cancel.disabled=true;
       await api(`/api/videos/${encodeURIComponent(state.selectedId)}/cancel`,{
@@ -1357,6 +1358,7 @@
   }
   async function reanalyze(){
     if(!state.selectedId)return;
+    if(!confirm('Reanalyze this video? This queues a new compute-heavy run and may replace the current candidate events.'))return;
     try{
       el.reanalyze.disabled=true;
       await api(`/api/videos/${encodeURIComponent(state.selectedId)}/analyze`,{
@@ -1410,7 +1412,13 @@
     document.querySelectorAll('[data-workspace]').forEach(panel => {
       panel.hidden = panel.dataset.workspace !== name;
     });
-    document.querySelectorAll('[data-view]').forEach(tab => tab.setAttribute('aria-selected',String(tab.dataset.view === name)));
+    document.querySelectorAll('[data-view]').forEach(tab => {
+      const on = tab.dataset.view === name;
+      tab.setAttribute('aria-selected',String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+    // --- workspace deep link ---
+    try { const u = new URL(location.href); u.searchParams.set('workspace', name); history.replaceState(null, '', u); } catch (e) { /* ignore */ }
     if (name === 'review' && state.detail) renderEvents(Array.isArray(state.detail.events)?state.detail.events:[]);
     if (name === 'monitor' || name === 'setup') loadCameras();
   }
@@ -2193,6 +2201,20 @@
       await Promise.all([loadCameras(),loadSessions(),loadQualification()]);
     }
   }));
+  // --- tab keyboard + deep link ---
+  (function initTabs(){
+    const tabs=[...document.querySelectorAll('[role="tab"][data-view]')];
+    tabs.forEach((tab,i)=>tab.addEventListener('keydown',event=>{
+      const next={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i-1+tabs.length)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+      if(next===undefined)return;
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    }));
+    const wanted=new URLSearchParams(location.search).get('workspace');
+    const match=tabs.find(tab=>tab.dataset.view===wanted);
+    if(match&&wanted!=='monitor')match.click();
+  })();
   document.querySelectorAll('[data-open-review]').forEach(button=>button.addEventListener('click',()=>setWorkspace('review')));
   dashboardNode('#monitor-refresh').addEventListener('click',loadCameras);
   dashboardNode('#camera-select').addEventListener('change',event=>{

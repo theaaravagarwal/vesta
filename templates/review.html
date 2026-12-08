@@ -6,23 +6,15 @@
     <meta name="color-scheme" content="light" />
     <title>Vesta review</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='review.css') }}" />
   </head>
   <body>
-    <a class="skip-link" href="#workspace">Skip to main workspace</a>
-    <header class="topbar">
-      <a class="brand" href="/review" aria-label="Vesta review home"><span class="brand-mark" aria-hidden="true">V</span><span>Vesta</span><span class="brand-divider">/</span><span class="brand-context">Review</span></a>
-      <nav class="workspace-nav" aria-label="Workspace">
-        <button type="button" class="workspace-tab" data-view="monitor" aria-controls="monitor-panel" aria-selected="true">Monitor</button>
-        <button type="button" class="workspace-tab" data-view="review" aria-controls="review-panel" aria-selected="false">Review</button>
-        <button type="button" class="workspace-tab" data-view="test" aria-controls="test-panel" aria-selected="false">Test</button>
-        <button type="button" class="workspace-tab" data-view="setup" aria-controls="setup-panel" aria-selected="false">Camera setup</button>
-        <a class="workspace-tab workspace-link" href="/benchmarks">Benchmarks</a>
-      </nav>
-      <div class="system-state" id="system-state" aria-live="polite"><span class="state-dot" aria-hidden="true"></span><span>Checking review service…</span></div>
-    </header>
-    <main class="app-shell" id="workspace">
-      <section class="workspace-panel monitor-workspace" id="monitor-panel" data-workspace="monitor" aria-labelledby="monitor-title">
+    {% set shell_tabs = true %}{% set shell_main = 'workspace' %}
+    {% set shell_extra %}<div class="system-state" id="system-state" aria-live="polite"><span class="state-dot" aria-hidden="true"></span><span>Checking review service…</span></div>{% endset %}
+    {% include '_topbar.html' %}
+    <main class="app-shell" id="workspace" tabindex="-1">
+      <section class="workspace-panel monitor-workspace" id="monitor-panel" role="tabpanel" data-workspace="monitor" aria-labelledby="monitor-title">
         <div class="workspace-heading">
           <div>
             <p class="eyebrow">Boundary review</p>
@@ -110,7 +102,7 @@
         </section>
       </section>
 
-      <section class="workspace-panel review-workspace" id="review-panel" data-workspace="review" aria-label="Evidence review" hidden>
+      <section class="workspace-panel review-workspace" id="review-panel" role="tabpanel" data-workspace="review" aria-label="Evidence review" hidden>
         <aside class="video-rail" aria-label="Video library">
           <div class="rail-head">
             <div>
@@ -127,7 +119,7 @@
             <button class="button primary full" type="submit" id="upload-submit">Upload and analyze</button>
             <p class="form-note" id="capture-note">Leave capture time blank when it is unknown.</p>
           </form>
-          <div class="video-list" id="video-list" aria-live="polite"></div>
+          <div class="video-list" id="video-list" aria-live="polite"><p class="video-list-empty">Loading videos…</p></div>
         </aside>
 
         <section class="review-stage" aria-label="Evidence review">
@@ -224,7 +216,7 @@
         </aside>
       </section>
 
-      <section class="workspace-panel test-workspace" id="test-panel" data-workspace="test" aria-labelledby="test-title" hidden>
+      <section class="workspace-panel test-workspace" id="test-panel" role="tabpanel" data-workspace="test" aria-labelledby="test-title" hidden>
         <div class="workspace-heading">
           <div>
             <p class="eyebrow">Verification</p>
@@ -320,7 +312,7 @@
           </section>
         </details>
       </section>
-      <section class="workspace-panel setup-workspace" id="setup-panel" data-workspace="setup" aria-labelledby="setup-title" hidden>
+      <section class="workspace-panel setup-workspace" id="setup-panel" role="tabpanel" data-workspace="setup" aria-labelledby="setup-title" hidden>
         <div class="workspace-heading">
           <div>
             <p class="eyebrow">Calibration</p>

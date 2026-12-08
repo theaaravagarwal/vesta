@@ -1,0 +1,19 @@
+{# Shared shell. Set `shell_active` ('monitor'|'review'|'test'|'setup'|'benchmarks') and `shell_tabs` (true only on /review) before including. #}
+<a class="skip-link" href="#{{ shell_main or 'workspace' }}">Skip to main content</a>
+<header class="topbar">
+  <a class="brand" href="/review" aria-label="Vesta review home"><span class="brand-mark" aria-hidden="true">V</span><span>Vesta</span></a>
+  <nav class="workspace-nav" aria-label="Workspace">
+    {% set items = [('monitor','Monitor'),('review','Review'),('test','Test'),('setup','Camera setup')] %}
+    {% if shell_tabs %}
+    <div class="workspace-tabs" role="tablist" aria-label="Workspace views">
+      {% for key, label in items %}<button type="button" class="workspace-tab" role="tab" id="tab-{{ key }}" data-view="{{ key }}" aria-controls="{{ key }}-panel" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">{{ label }}</button>{% endfor %}
+    </div>
+    {% else %}
+    <div class="workspace-tabs">
+      {% for key, label in items %}<a class="workspace-tab" href="/review?workspace={{ key }}">{{ label }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    <a class="workspace-tab workspace-link" href="/benchmarks"{% if shell_active == 'benchmarks' %} aria-current="page"{% endif %}>Benchmarks</a>
+  </nav>
+  {{ shell_extra or '' }}
+</header>

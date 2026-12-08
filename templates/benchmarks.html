@@ -6,20 +6,15 @@
   <meta name="color-scheme" content="light">
   <title>Benchmark results · Vesta</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='benchmarks.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='annotated-player.css') }}">
 </head>
 <body class="benchmark-page">
-  <a class="benchmark-skip" href="#benchmark-main">Skip to benchmark results</a>
-  <header class="benchmark-topbar">
-    <a class="benchmark-brand" href="/review" aria-label="Vesta review home"><span class="benchmark-mark" aria-hidden="true">V</span><span>Vesta</span><span class="benchmark-divider">/</span><span class="benchmark-context">Benchmarks</span></a>
-    <nav class="benchmark-nav" aria-label="Primary">
-      <a href="/review">Review</a>
-      <a href="/benchmarks" aria-current="page">Benchmark results</a>
-    </nav>
-  </header>
+  {% set shell_active = 'benchmarks' %}{% set shell_main = 'benchmark-main' %}
+  {% include '_topbar.html' %}
 
-  <main class="benchmark-main" id="benchmark-main">
+  <main class="benchmark-main" id="benchmark-main" tabindex="-1">
     {% if report %}
       {% set overall = report.overall or {} %}
       {% set hero = report.hero or {} %}
