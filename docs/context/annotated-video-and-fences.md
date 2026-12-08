@@ -125,7 +125,7 @@ seconds charged across the diagnostic calls and saved-replay smoke. The cycle
 has about 4.1 MiB of new media/artifacts and no background experiment remains.
 The original qualification ledger was not changed.
 
-Existing scoped type-hierarchy detector exceptions in `.impeccable/config.json`
+Existing scoped type-hierarchy detector exceptions in the local, untracked `.impeccable/config.json`
 are retained: Jinja stylesheet links are not resolved by that detector, while
 browser screenshots confirm distinct heading/body sizes. No new ignore was
 added for the annotation player or fence editor.

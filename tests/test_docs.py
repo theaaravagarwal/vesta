@@ -12,7 +12,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = sorted((ROOT / "docs" / "context").glob("*.md")) + [
     ROOT / "README.md",
-    ROOT / "AGENTS.md",
     ROOT / "evaluation" / "README.md",
 ]
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

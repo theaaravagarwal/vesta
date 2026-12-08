@@ -29,3 +29,16 @@ cache/
 # Local verification artifacts
 output/
 .playwright-cli/
+
+# Agent-private and tool-local files (kept on disk, never committed)
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.codex/
+.agents/
+.impeccable/
+.worktrees/
+graphify-out/
+.ruff_cache/
+audit/
