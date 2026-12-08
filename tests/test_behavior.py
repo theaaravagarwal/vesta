@@ -654,6 +654,24 @@ class BehaviorTests(unittest.TestCase):
         row = self.store.one("SELECT status,frame_count FROM analysis_windows WHERE job_id='j'")
         self.assertEqual(tuple(row), ("error", 0))
 
+    def test_person_gate_skips_vlm_for_windows_without_tracks(self):
+        calls = []
+        class Counting(FakeAnalyzer):
+            def frames(self, *args):
+                calls.append("frames")
+                return []
+            def infer(self, *args):
+                calls.append("infer")
+                return []
+        with patch.object(behavior.worker, "REQUIRE_PERSON", True):
+            self.assertIn("-persongate", config_version())
+            worker = self._analysis_job(Counting())
+            worker.run_job("j")
+        self.assertEqual(calls, [])
+        statuses = {row["status"] for row in self.store.all("SELECT status FROM analysis_windows WHERE job_id='j'")}
+        self.assertEqual(statuses, {"skipped_no_person"})
+        self.assertEqual(self.store.one("SELECT status FROM jobs WHERE id='j'")["status"], "done")
+
     def test_malformed_model_output_marks_current_window_and_preserves_done_window(self):
         sampled = self.temp / "sample.jpg"
         sampled.write_bytes(b"frame")

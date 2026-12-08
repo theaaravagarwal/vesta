@@ -70,6 +70,7 @@ def export(db: Path, video_id: str) -> dict:
         job_candidates = [row for row in candidates if row["job_id"] == job_id]
         done = sum(row["status"] == "done" for row in job_windows)
         errors = sum(row["status"] == "error" for row in job_windows)
+        skipped = sum(row["status"] == "skipped_no_person" for row in job_windows)
         total = len(job_windows)
         reasons = Counter(row["reason"] for row in job_candidates if row["reason"])
         actions = Counter(row["action"] for row in job_candidates if row["action"] is not None)
@@ -82,7 +83,8 @@ def export(db: Path, video_id: str) -> dict:
             "windows_total": total,
             "windows_done": done,
             "windows_error": errors,
-            "windows_incomplete": total - done - errors,
+            "windows_skipped_no_person": skipped,
+            "windows_incomplete": total - done - errors - skipped,
             "windows_zero_candidates": sum(
                 row["status"] == "done" and (row["candidate_count"] or 0) == 0
                 for row in job_windows
@@ -97,7 +99,7 @@ def export(db: Path, video_id: str) -> dict:
             "trace_status": "unavailable" if not traces_available or not windows_available else (
                 "not_recorded" if not job_windows and not job_candidates else (
                     "partial" if jobs.get(job_id, {}).get("status") != "done"
-                    or any(row["status"] != "done" for row in job_windows)
+                    or any(row["status"] not in ("done", "skipped_no_person") for row in job_windows)
                     else "available"
                 )
             ),

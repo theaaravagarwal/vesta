@@ -23,6 +23,9 @@ from .store import Store
 # against the other requires selecting them separately, so a focus run records
 # its own config version rather than implying a different event policy.
 FOCUS_VIEW = os.getenv("BEHAVIOR_FOCUS_VIEW", "0").strip() == "1"
+# Opt-in: skip the VLM for windows with no tracked person. Saves GPU time but makes
+# detector misses unrecoverable; measure recall on a labeled set before enabling.
+REQUIRE_PERSON = os.environ.get("BEHAVIOR_VLM_REQUIRE_PERSON", "0") == "1"
 # One continuous action is reported once per overlapping window, so the same
 # action resuming within a short gap is one candidate rather than several.  Zero
 # keeps the previous overlap-only behavior.
@@ -35,7 +38,7 @@ def config_version() -> str:
     """Provenance tag written onto every event produced by this process."""
     policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded"
     gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
-    return policy + ("-focus" if FOCUS_VIEW else "") + gap + "-evidence2"
+    return policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "") + "-evidence2"
 
 
 CONFIG_VERSION = config_version()
@@ -242,14 +245,21 @@ class BehaviorWorker:
                 "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (j["id"], v["id"], n, start, end, 0, "sampling", 0, model_name, CONFIG_VERSION),
             )
+            window_tracks = [
+                o for o in track_observations if start <= o["time_s"] <= end
+            ]
+            if REQUIRE_PERSON and not window_tracks:
+                self.store.run(
+                    "UPDATE analysis_windows SET candidate_count=0,status='skipped_no_person' "
+                    "WHERE job_id=? AND window_index=?",
+                    (j["id"], n),
+                )
+                continue
             frames = self.analyzer.frames(path, folder, start, end)
             if not frames:
                 raise RuntimeError(
                     f"could not sample video window {start:.2f}-{end:.2f}s"
                 )
-            window_tracks = [
-                o for o in track_observations if start <= o["time_s"] <= end
-            ]
             if FOCUS_VIEW:
                 from .views import context_detail_frames
                 frames = context_detail_frames(frames, window_tracks)
