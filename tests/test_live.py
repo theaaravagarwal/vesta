@@ -102,5 +102,13 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/cameras/cam_test000001/live.mjpg", buffered=False).status_code, 200)
 
 
+    def test_mjpeg_never_streams_an_old_frame(self):
+        path = live.frame_path(self.store.root, "cam_test000001")
+        live.write_atomic(path, b"old")
+        os.utime(path, (time.time() - 3600, time.time() - 3600))
+        response = self.client.get("/api/cameras/cam_test000001/live.mjpg", buffered=False)
+        self.assertEqual(list(response.response), [])
+        response.close()
+
 if __name__ == "__main__":
     unittest.main()

@@ -92,7 +92,6 @@ class TemporalAnalyzer:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 raw = response.read()
-            data = json.loads(raw)
         except urllib.error.HTTPError as exc:
             try:
                 body = exc.read()[:2000].decode("utf-8", "replace")
@@ -102,7 +101,7 @@ class TemporalAnalyzer:
             raise _AttemptError(
                 f"event model request failed (attempt={attempt}, model={self.model_name}, "
                 f"http_status={exc.code}, finish_reason=unavailable): HTTP {exc.code}",
-                kind, retryable=kind != "http_4xx",
+                kind, retryable=exc.code >= 500,
             ) from exc
         except Exception as exc:
             raise _AttemptError(
@@ -110,6 +109,16 @@ class TemporalAnalyzer:
                 f"request_timeout_s={timeout:g}, finish_reason=unavailable): {exc}",
                 "timeout_or_connection",
             ) from exc
+        if _GRAMMAR_MARK in raw.decode("utf-8", "replace").lower():
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={self.model_name}, finish_reason=unknown): empty grammar stack",
+                "grammar_stack")
+        try:
+            data = json.loads(raw)
+        except ValueError as exc:
+            raise _AttemptError(
+                f"event model response failed (attempt={attempt}, model={self.model_name}, finish_reason=unknown): unparsable response",
+                "malformed_response") from exc
         model = str(data.get("model") or self.model_name) if isinstance(data, dict) else self.model_name
         if _GRAMMAR_MARK in raw.decode("utf-8", "replace").lower():
             raise _AttemptError(

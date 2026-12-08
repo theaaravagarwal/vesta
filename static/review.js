@@ -2517,6 +2517,16 @@
     setInterval(()=>{
       if(!monitorVisible()){if(img.getAttribute('src')){liveStop();liveSet('Live view is off.');}}
       else if(img.getAttribute('src')&&Date.now()-live.started>9*60*1000)liveStart();
+      else if(img.getAttribute('src')&&live.camera&&Date.now()-live.started>6000){
+        // A cleanly ended multipart stream fires no error event; check freshness so a frozen frame is never shown as live.
+        fetch('/api/cameras/'+encodeURIComponent(live.camera)+'/live.jpg',{method:'HEAD',cache:'no-store'}).then(r=>{
+          if(r.ok||!img.getAttribute('src'))return;
+          liveStop();
+          liveSet('No recent live frame. Retrying.');
+          live.retry=setTimeout(()=>{live.retry=null;if(!live.paused&&monitorVisible())liveStart();},live.delay);
+          live.delay=Math.min(10000,live.delay*2);
+        }).catch(()=>{});
+      }
     },3000);
   })();
   // --- end live view ---

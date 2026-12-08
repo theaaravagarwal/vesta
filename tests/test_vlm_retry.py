@@ -49,6 +49,15 @@ class RetryTests(unittest.TestCase):
         a, m, out = self.run_infer([http(400), Resp(json.dumps(VALID))])
         self.assertEqual(m.call_count, 1)
         self.assertIsInstance(out, RuntimeError)
+        a, m, out = self.run_infer([http(400, b"empty grammar stack"), Resp(json.dumps(VALID))])
+        self.assertEqual(m.call_count, 1)
+
+    def test_unparsable_200_body_is_malformed_not_connection(self):
+        class Raw(Resp):
+            def __init__(self): self.body = b"<html>not json"
+        a, m, out = self.run_infer([Raw(), Raw()])
+        self.assertEqual(m.call_count, 2)
+        self.assertEqual(a.last_attempts[0]["outcome"], "malformed_response")
 
     def test_two_failures_give_explicit_failure_with_attempts(self):
         a, m, out = self.run_infer([Resp(""), Resp("")])

@@ -210,7 +210,7 @@ class BoundaryStore:
             "last_frame_at": last_frame_at if last_frame_at is not None else (old["last_frame_at"] if old else None),
             "alerts_paused": int(alerts_paused) if alerts_paused is not None else (old["alerts_paused"] if old else 1),
             "source_kind": source_kind if source_kind is not None else (old["source_kind"] if old else None),
-            "replay_asset_id": replay_asset_id if replay_asset_id is not None else (old["replay_asset_id"] if old else None),
+            "replay_asset_id": replay_asset_id if replay_asset_id is not None else (None if source_kind not in (None, "replay") else (old["replay_asset_id"] if old else None)),
             "source_provenance": _json(source_provenance) if source_provenance is not None else (old["source_provenance"] if old else "{}"),
             "metrics": _json(metrics) if metrics is not None else (old["metrics"] if old else "{}"),
         }

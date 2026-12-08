@@ -62,7 +62,7 @@ class AlertTests(unittest.TestCase):
         return self.app(VESTA_NTFY_URL=self.url, VESTA_NTFY_TOKEN=TOKEN,
                         BEHAVIOR_TAILSCALE_CANONICAL_ORIGIN="https://vesta.mesh.example", **config)
 
-    def outbox(self, event_id, camera=None, created="2026-12-08T11:00:00Z", action="climbing"):
+    def outbox(self, event_id, camera=None, created="2026-12-08T11:59:00Z", action="climbing"):
         self.store.insert("outbox", {"id": f"o-{event_id}", "event_id": event_id, "created_at": created,
                                      "status": "pending_integration", "action": action, "camera_id": camera})
 
@@ -154,17 +154,43 @@ class AlertTests(unittest.TestCase):
 
     def test_camera_cooldown_suppresses_and_uploads_are_not_cooled(self):
         _, sender = self.configured(VESTA_ALERT_COOLDOWN_S=60)
-        self.outbox("c1", camera=CAM, created="2026-12-08T11:00:00Z")
-        self.outbox("c2", camera=CAM, created="2026-12-08T11:00:01Z")
-        self.outbox("u1", created="2026-12-08T11:00:02Z")
-        self.outbox("u2", created="2026-12-08T11:00:03Z")
+        self.outbox("c1", camera=CAM, created="2026-12-08T11:59:00Z")
+        self.outbox("c2", camera=CAM, created="2026-12-08T11:59:01Z")
+        self.outbox("u1", created="2026-12-08T11:59:02Z")
+        self.outbox("u2", created="2026-12-08T11:59:03Z")
         sender.drain_once(NOW)
         self.assertEqual(self.row("c1")["status"], "sent")
         self.assertEqual((self.row("c2")["status"], self.row("c2")["last_error"]), ("suppressed", "cooldown"))
         self.assertEqual((self.row("u1")["status"], self.row("u2")["status"]), ("sent", "sent"))
-        self.outbox("c3", camera=CAM, created="2026-12-08T11:00:04Z")
+        self.outbox("c3", camera=CAM, created="2026-12-08T11:59:04Z")
         sender.drain_once(NOW + timedelta(seconds=61))
         self.assertEqual(self.row("c3")["status"], "sent")
+
+    def test_review_findings_backlog_start_window_and_old_replay_id(self):
+        _, sender = self.configured()
+        # Enabling ntfy must not page an old backlog.
+        self.outbox("old1", created="2026-12-08T10:00:00Z")
+        # A camera that was just started has not reported yet: no stale alert.
+        self.store.boundary_set_desired(CAM, "running")
+        self.store.run("UPDATE boundary_cameras SET desired_updated_at=?", ("2026-12-08T11:59:50Z",))
+        self.store.boundary_status(CAM, state="running")
+        self.store.run("UPDATE boundary_collector_status SET last_heartbeat_at=?", ("2026-12-01T00:00:00Z",))
+        sender.drain_once(NOW)
+        self.assertEqual((self.row("old1")["status"], self.row("old1")["last_error"]), ("suppressed", "stale backlog"))
+        self.assertEqual(self.store.one("SELECT count(*) FROM outbox WHERE kind='camera_stale'")[0], 0)
+        # Switching from a replay asset back to RTSP clears the old replay id.
+        self.store.boundary_status(CAM, state="running", source_kind="replay", replay_asset_id="asset1")
+        self.store.boundary_status(CAM, state="running", source_kind="rtsp")
+        self.assertIsNone(self.store.one("SELECT replay_asset_id FROM boundary_collector_status WHERE camera_id=?", (CAM,))[0])
+
+    def test_uploads_from_one_video_share_a_cooldown(self):
+        _, sender = self.configured(VESTA_ALERT_COOLDOWN_S=60)
+        for eid in ("v1a", "v1b"):
+            self.store.run("INSERT INTO events (id,video_id) VALUES (?,?)", (eid, "vid1"))
+            self.outbox(eid)
+        sender.drain_once(NOW)
+        self.assertEqual(self.row("v1a")["status"], "sent")
+        self.assertEqual((self.row("v1b")["status"], self.row("v1b")["last_error"]), ("suppressed", "cooldown"))
 
     def test_live_boundary_event_sent_with_monitor_link(self):
         _, sender = self.configured()
@@ -217,6 +243,7 @@ class AlertTests(unittest.TestCase):
     def test_stale_camera_row_once_per_episode(self):
         _, sender = self.configured()
         self.store.boundary_set_desired(CAM, "running")
+        self.store.run("UPDATE boundary_cameras SET desired_updated_at=?", ("2026-12-08T11:50:00Z",))
         self.store.boundary_status(CAM, state="running")
         beat = "2026-12-08T11:59:00Z"
         self.store.run("UPDATE boundary_collector_status SET last_heartbeat_at=?", (beat,))

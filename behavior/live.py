@@ -126,8 +126,9 @@ def mjpeg_parts(runtime: Path, camera_id: str, *, fps: int, max_s: float, no_fra
             touch_watch(runtime, camera_id)
             last_touch = now
         try:
-            mtime = path.stat().st_mtime_ns
-            if mtime != last_mtime:
+            st = path.stat()
+            mtime = st.st_mtime_ns
+            if mtime != last_mtime and time.time() - st.st_mtime <= no_frame_s:
                 data = path.read_bytes()
                 last_mtime = mtime
                 last_frame = now
