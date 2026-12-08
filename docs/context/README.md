@@ -23,6 +23,7 @@ Frigate is a reference for event review, recording retention, and detection work
 - [Implementation API contract](implementation-contract.md)
 - [Continuous browser camera demo](continuous-camera.md)
 - [Inference reliability investigation](inference-reliability.md)
+- [VLM swap preparation](vlm-swap.md) — candidate models and serving status
 - [Rejected door-contact validation experiment](door-event-validation.md)
 - [Evaluation tooling](../../evaluation/README.md)
 - [MEVA crossing acquisition plan](../../evaluation/manifests/crossing-meva-selection-v1.json) — pending download and independent visual audit
