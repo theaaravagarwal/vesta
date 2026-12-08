@@ -42,3 +42,6 @@ CLAUDE.local.md
 graphify-out/
 .ruff_cache/
 audit/
+
+# Deep-research working notes (final reports go to reports/)
+research_notes/
