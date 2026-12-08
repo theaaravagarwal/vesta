@@ -1497,10 +1497,13 @@ dd {
   padding: 0;
 }
 
-.cameras-overview-list{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.5rem}
-.camera-overview-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.5rem .75rem;border:1px solid currentColor;border-radius:6px}
-.health-badge{padding:.1rem .5rem;border-radius:4px;border:2px solid currentColor;font-weight:600}
-.health-active{color:#1b6e3a}.health-stale{color:#8a5a00}.health-offline{color:#555}.health-not_configured{color:#7a2f8a}
+.cameras-overview-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 8px; }
+.camera-overview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.health-badge { padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; font-weight: 600; }
+.health-active { color: var(--green); background: var(--green-pale); }
+.health-stale { color: var(--amber-dark); background: var(--amber-pale); }
+.health-offline { color: var(--red); background: var(--red-pale); }
+.health-not_configured { color: var(--muted); background: var(--panel-alt); }
 .live-view { margin-top: 14px; }
 .live-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .live-head h3 { margin: 0; font-size: 14px; }
