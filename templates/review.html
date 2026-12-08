@@ -208,8 +208,12 @@
             <div class="card-heading">
               <div>
                 <h2>Notification outbox</h2>
-                <p>Items wait here until an integration is connected.</p>
+                <p id="outbox-channel">Items wait here until an integration is connected.</p>
               </div>
+            </div>
+            <div class="outbox-test">
+              <button id="outbox-test" class="button secondary" type="button" disabled aria-describedby="outbox-test-note">Send test alert</button>
+              <p id="outbox-test-note" class="quiet">Checking alert channel…</p>
             </div>
             <div id="outbox-list" class="outbox-list"><p class="quiet">Checking outbox…</p></div>
           </section>

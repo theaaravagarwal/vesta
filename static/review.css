@@ -775,6 +775,11 @@ input[type="time"] {
 .schedule-inputs input {
   margin-top: 3px;
 }
+.outbox-test {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 9px;
+}
 .outbox-list {
   display: grid;
   gap: 7px;

@@ -30,12 +30,12 @@ Review happens after video upload in a browser, often while an analysis job is s
 - Define normalized polygon regions as fence, entrance, restricted, or other, then approve the advisory scene context.
 - AI scene suggestions remain editable and must not overwrite human edits.
 - A job can be cancelled while active or re-run when allowed by the service.
-- Storage and worker state must be visible. Notification outbox items remain pending integration, never delivered.
+- Storage and worker state must be visible. When an ntfy topic is configured, the notification outbox delivers advisory "candidate needs review" notices and "camera not reporting" notices. An item shows as sent only after ntfy confirms receipt with a 2xx answer; otherwise it shows retrying, failed, or suppressed with a reason. Without a configured topic, items stay pending integration and are never delivered.
 - The interface must not invent threat scores, probability claims, capture timestamps, schedules, or model availability.
 
 ## Evidence on Hand
 
-The implementation contract and project context provide API response shapes and safety boundaries. No real camera footage, model evaluation labels, benchmark metrics, or delivery integration are available.
+The implementation contract and project context provide API response shapes and safety boundaries. No real camera footage, model evaluation labels, or benchmark metrics are available. Notice delivery through ntfy exists since 2026-12-08; its latency and the review burden it creates are unmeasured.
 
 ## Product Principles
 

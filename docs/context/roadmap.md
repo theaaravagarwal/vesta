@@ -25,3 +25,7 @@ The one-camera demo validates the review flow, not the final topology. Only afte
 Expand only after the pilot demonstrates stable operations and acceptable, camera-stratified false-alert and missed-event performance across lighting, weather, occlusion, and activity patterns. Maintain a staffed review path, retention controls, documented notice/consent, rollback, and incident response.
 
 **Acceptance:** written approval of measured capacity, privacy/data governance, review staffing, and validation results; phased expansion with stop criteria. No current evidence satisfies this gate.
+
+## Notes
+
+- 2026-12-08: Advisory "needs review" notices can now be delivered through ntfy, by user decision (see [decisions](decisions.md)). This is a delivery path for human review. It does not satisfy the phase 2 threshold gate or any later gate, and alert latency and false-alert burden are still unmeasured.

@@ -17,6 +17,7 @@ from flask import Blueprint, Flask, redirect, request
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 from .access import TailscaleAccess
+from .alerts import AlertSender
 from .analyzer import EVENT_POLICY, SAMPLE_FPS, STRIDE_S, WINDOW_S, TemporalAnalyzer  # noqa: F401
 from .boundary import CameraSecrets
 from .capture import CameraQueue, CameraQueueLimits
@@ -49,6 +50,7 @@ def create_app(config: dict | None = None) -> Flask:
     root = Path(config.get("BEHAVIOR_RUNTIME", Path("runtime") / "behavior"))
     store = config.get("BEHAVIOR_STORE") or Store(root)
     worker = BehaviorWorker(store, config.get("BEHAVIOR_ANALYZER"))
+    alerts = AlertSender(store, config)
     camera_limits = CameraQueueLimits(
         global_pending=int(config.get("BEHAVIOR_CAMERA_GLOBAL_PENDING", 8)),
         per_camera_pending=int(config.get("BEHAVIOR_CAMERA_PER_CAMERA_PENDING", 2)),
@@ -64,6 +66,7 @@ def create_app(config: dict | None = None) -> Flask:
         MAX_CONTENT_LENGTH=MAX_UPLOAD_BYTES,
         BEHAVIOR_STORE=store,
         BEHAVIOR_WORKER=worker,
+        BEHAVIOR_ALERTS=alerts,
         BEHAVIOR_CAMERA_QUEUE=camera_queue,
         BEHAVIOR_BOUNDARY_SECRETS=boundary_secrets,
         BEHAVIOR_TAILSCALE_ACCESS=access,
@@ -120,6 +123,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     if config.get("BEHAVIOR_START_WORKER", True):
         worker.start()
+        alerts.start()
     return app
 
 

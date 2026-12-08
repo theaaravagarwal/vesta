@@ -16,8 +16,9 @@ The default page is `/review`; `/` redirects there. The original `/legacy` UI wa
 - `PUT /api/videos/<id>/scene`: `{approved: bool, regions: [{id, label, kind, points: [[x,y],...]}], schedule: {start: "19:00", end: "06:00", timezone: "America/Los_Angeles"} | null}`. Coordinates normalized 0..1; kinds `fence`, `entrance`, `restricted`, `other`; polygons >=3 points. Approved geometry is advisory context, not proof of crossing. No schedule inferred when capture time absent.
 - `PATCH /api/events/<id>`: `{review_status: "unreviewed"|"confirmed"|"dismissed", pinned: bool, correction: string}`; partial updates allowed, server validates.
 - `GET /api/events/<id>/clip`: compressed evidence playback.
-- `GET /api/outbox`: `{items: [...]}`; statuses are `pending_integration`, never falsely delivered.
-- `GET /api/system`: `{storage: {used_percent, free_gb, paused, message}, worker: {alive}, model: string, config_version: string}`. `config_version` names the running event policy and focus-view variant, so a run that produces no events still records what produced it.
+- `GET /api/outbox`: `{items: [...]}` newest first. Statuses: `pending_integration` (no channel configured, or not yet attempted), `retrying`, `sent` (only after a confirmed ntfy 2xx), `failed` (max attempts reached), `suppressed` (`last_error` says `cooldown`, `already reviewed`, `test or replay session`, or `alerts paused`). Never falsely delivered.
+- `POST /api/outbox/test`: sends one test notice synchronously. 200 `{ok: true, status_code}`; 502 `{ok: false, status_code, error}` on a failed delivery; 400 when no channel is configured. Added 2026-12-08.
+- `GET /api/system`: `{storage: {used_percent, free_gb, paused, message}, worker: {alive}, model: string, config_version: string}`. `config_version` names the running event policy and focus-view variant, so a run that produces no events still records what produced it. Since 2026-12-08 it also has `alerts: {channel: "ntfy"|"none", configured, pending, retrying, failed, last_sent_at}`.
 
 ## Response objects
 
@@ -29,7 +30,7 @@ Event: `{id, video_id, start_s, end_s, action, description, evidence: [string], 
 
 Scene: `{status: "empty"|"queued"|"processing"|"suggested"|"approved"|"error", approved, regions, schedule, error}`. Human edits/approval cannot be overwritten by stale suggestion jobs.
 
-Outbox item: `{id, event_id, created_at, status, action}`. Deduplicate by event ID.
+Outbox item: `{id, event_id, created_at, status, action, attempts, sent_at, last_error, kind, camera_id}`. `kind` is `candidate` or `camera_stale`; `camera_stale` rows use a synthetic `event_id` of `stale:<camera_id>:<last heartbeat>`, one per silent episode. `last_error` is a short code (`HTTP 500`, `network error (...)`, `cooldown`) and never contains the topic URL or token. Deduplicate by event ID.
 
 ## Ownership and integration
 

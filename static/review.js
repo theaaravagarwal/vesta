@@ -242,6 +242,7 @@
   async function loadOutbox() {
     try {
       const data = await api('/api/outbox');
+      loadAlertChannel();
       clear(el.outbox);
       const items = Array.isArray(data.items) ? data.items : [];
       if (!items.length) {
@@ -255,9 +256,9 @@
         const row = document.createElement('div');
         row.className = 'outbox-item';
         const title = document.createElement('strong');
-        title.textContent = item.action || 'Event notification';
+        title.textContent = item.kind === 'camera_stale' ? `Camera not reporting: ${item.camera_id || 'unknown camera'}` : (item.action || 'Event notification');
         const meta = document.createElement('span');
-        meta.textContent = `Pending integration · ${formatDate(item.created_at)}`;
+        meta.textContent = `${outboxStatusText(item)} · ${formatDate(item.created_at)}`;
         row.append(title, meta);
         el.outbox.append(row);
       });
@@ -2548,5 +2549,45 @@
     }else line('Description unavailable ('+(event.enrichment_error||'no description returned')+')');
     card.append(block);
   }
+  // --- alert delivery (outbox) ---
+  function outboxStatusText(item) {
+    switch (item.status) {
+      case 'sent': return `Sent at ${formatDate(item.sent_at)}`;
+      case 'retrying': return `Retrying (${item.attempts || 0})`;
+      case 'failed': return `Failed: ${item.last_error || 'delivery error'}`;
+      case 'suppressed': return `Suppressed (${item.last_error || 'cooldown'})`;
+      default: return 'Pending integration';
+    }
+  }
+  async function loadAlertChannel() {
+    const channel = q('#outbox-channel'), button = q('#outbox-test'), note = q('#outbox-test-note');
+    try {
+      const alerts = (await api('/api/system')).alerts || {};
+      button.disabled = !alerts.configured;
+      if (alerts.configured) {
+        setText(channel, 'Advisory needs-review notices are delivered through ntfy. An item shows as sent only after ntfy confirms receipt.');
+        setText(note, alerts.last_sent_at ? `Channel: ntfy · last sent ${formatDate(alerts.last_sent_at)}` : 'Channel: ntfy · nothing sent yet');
+      } else {
+        setText(channel, 'Items wait here until an integration is connected.');
+        setText(note, 'No alert channel is configured, so test alerts are unavailable. Set VESTA_NTFY_URL on the host to enable delivery.');
+      }
+    } catch (err) {
+      button.disabled = true;
+      setText(note, `Alert channel unavailable: ${apiError(err, 'retry later')}`);
+    }
+  }
+  q('#outbox-test').addEventListener('click', async () => {
+    const button = q('#outbox-test');
+    button.disabled = true;
+    try {
+      const result = await api('/api/outbox/test', {method:'POST'});
+      message(`Test alert accepted by ntfy (HTTP ${result.status_code}).`);
+    } catch (err) {
+      message(`Test alert not delivered: ${apiError(err, 'delivery error')}`, true);
+    } finally {
+      loadAlertChannel();
+    }
+  });
+  // --- end alert delivery ---
   Promise.all([loadSystem(),loadOutbox(),loadVideos(),loadCameras(),loadReplayAssets(),loadQualification()]);
 })();

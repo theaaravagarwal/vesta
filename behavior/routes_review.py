@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from .analyzer import inference_health
+from .alerts import alerts_status
 from .boundary import CameraSecrets
 from .capture import CameraAdmissionFull, CameraQueue, validate_camera_id, validate_chunk_id, validate_session_id
 from .common import (FFMPEG_TIMEOUT_S, MAX_FREE_TEXT_CHARS, MAX_LABEL_CHARS, _json, _valid_scene, event_obj,
@@ -383,10 +384,19 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
             {
                 "items": [
                     dict(r)
-                    for r in store.all("SELECT id,event_id,created_at,status,action FROM outbox ORDER BY created_at DESC")
+                    for r in store.all("SELECT id,event_id,created_at,status,action,attempts,sent_at,last_error,kind,camera_id "
+                                       "FROM outbox ORDER BY created_at DESC")
                 ]
             }
         )
+
+    @bp.post("/api/outbox/test")
+    def outbox_test():
+        sender = current_app.config.get("BEHAVIOR_ALERTS")
+        if not sender or not sender.configured:
+            return json_error("no alert channel configured", 400)
+        result = sender.send_test()
+        return jsonify(result), (200 if result["ok"] else 502)
 
     @bp.get("/api/system")
     def system():
@@ -401,6 +411,7 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
                 "config_version": config_version(),
                 "retention": retention_status(),
                 "inference": inference_health(),
+                "alerts": alerts_status(current_app.config),
             }
         )
 
