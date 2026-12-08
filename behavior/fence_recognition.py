@@ -17,7 +17,7 @@ from typing import Any, Mapping, Sequence
 
 from PIL import Image
 
-from . import SAMPLE_FPS
+from .analyzer import SAMPLE_FPS
 
 REQUEST_TIMEOUT_S = 180
 MAX_RESPONSE_BYTES = 1024 * 1024

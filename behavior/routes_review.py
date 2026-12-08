@@ -13,7 +13,6 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from .analyzer import inference_health
-from .alerts import alerts_status
 from .boundary import CameraSecrets
 from .capture import CameraAdmissionFull, CameraQueue, validate_camera_id, validate_chunk_id, validate_session_id
 from .common import (FFMPEG_TIMEOUT_S, MAX_FREE_TEXT_CHARS, MAX_LABEL_CHARS, _json, _valid_scene, event_obj,
@@ -67,7 +66,7 @@ def create_video_job(store: Store, *, vid: str, name: str, path: Path, frame: Pa
             insert_row(conn, "videos", video)
             insert_row(conn, "jobs", job)
             conn.commit()
-            store.notify_job()
+            store.job_event.set()
         finally:
             conn.close()
     return vid, job["id"], False
@@ -411,7 +410,7 @@ def register_review_routes(bp: Blueprint, store: Store, worker: BehaviorWorker, 
                 "config_version": config_version(),
                 "retention": retention_status(),
                 "inference": inference_health(),
-                "alerts": alerts_status(current_app.config),
+                "alerts": current_app.config["BEHAVIOR_ALERTS"].status(),
             }
         )
 

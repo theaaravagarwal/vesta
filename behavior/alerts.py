@@ -256,9 +256,3 @@ class AlertSender:
         return {"channel": "ntfy" if self.configured else "none", "configured": self.configured,
                 "pending": counts.get("pending_integration", 0), "retrying": counts.get("retrying", 0),
                 "failed": counts.get("failed", 0), "last_sent_at": last}
-
-
-def alerts_status(app_config) -> dict:
-    sender = app_config.get("BEHAVIOR_ALERTS")
-    return sender.status() if sender else {"channel": "none", "configured": False, "pending": None,
-                                           "retrying": None, "failed": None, "last_sent_at": None}

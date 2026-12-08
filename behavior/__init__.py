@@ -18,23 +18,15 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 from .access import TailscaleAccess
 from .alerts import AlertSender
-from .analyzer import EVENT_POLICY, SAMPLE_FPS, STRIDE_S, WINDOW_S, TemporalAnalyzer  # noqa: F401
+from .analyzer import EVENT_POLICY, TemporalAnalyzer  # noqa: F401
 from .boundary import CameraSecrets
 from .capture import CameraQueue, CameraQueueLimits
-from .common import _json, _valid_scene, event_obj, json_error, utcnow  # noqa: F401
+from .common import _valid_scene, json_error  # noqa: F401
 from .routes_boundary import register_boundary_routes, register_live_routes
-from .routes_review import (  # noqa: F401
-    ALLOWED_EXTENSIONS,
-    MAX_CAMERA_CHUNK_BYTES,
-    MAX_CAMERA_MULTIPART_OVERHEAD_BYTES,
-    MAX_UPLOAD_BYTES,
-    register_review_routes,
-)
+from .routes_review import MAX_UPLOAD_BYTES, register_review_routes
 from .store import Store
 from .worker import (  # noqa: F401
     CONFIG_VERSION,
-    FOCUS_VIEW,
-    MERGE_GAP_S,
     BehaviorWorker,
     _candidate_rejection_reason,
     _has_non_routine_evidence,

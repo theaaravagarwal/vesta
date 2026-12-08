@@ -133,7 +133,7 @@ class CameraQueue:
                     (camera_id, received_at, received_at, None, session_id),
                 )
                 conn.commit()
-                self.store.notify_job()
+                self.store.job_event.set()
                 return video["id"], job["id"], False
             except CameraAdmissionFull:
                 # The rejected receipt is itself useful camera health data.

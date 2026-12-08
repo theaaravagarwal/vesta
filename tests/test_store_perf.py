@@ -55,7 +55,7 @@ class WorkerWakeTests(unittest.TestCase):
             self.assertTrue(picked.wait(1.5))  # fallback poll is 2 s, so this proves the event
             self.assertLess(time.perf_counter() - start, 1.5)
             worker.stop_event.set()
-            store.notify_job()
+            store.job_event.set()
 
 
 class ComputeCheckImportTests(unittest.TestCase):

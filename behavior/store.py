@@ -187,8 +187,6 @@ class Store(BoundaryStore):
     def run(self, q, args=()):
         self._write(lambda c: c.execute(q, args))
 
-    def notify_job(self):
-        self.job_event.set()
 
     def close(self):
         c, self._local.c = getattr(self._local, "c", None), None
