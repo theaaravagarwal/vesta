@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 
 log = logging.getLogger(__name__)
@@ -130,7 +130,7 @@ class AlertSender:
         self._record_stale_cameras(now)
         rows = self.store.all(
             "SELECT o.*,p.camera_id AS boundary_camera,vs.camera_id AS source_camera,e.review_status,"
-            "v.name AS video_name,bs.is_test,coalesce(cs.source_kind,bc.source_kind) AS live_source,"
+            "v.name AS video_name,e.video_id,bs.is_test,coalesce(cs.source_kind,bc.source_kind) AS live_source,"
             "cs.replay_asset_id,cs.alerts_paused "
             "FROM outbox o LEFT JOIN boundary_event_provenance p ON p.event_id=o.event_id "
             "LEFT JOIN events e ON e.id=o.event_id LEFT JOIN videos v ON v.id=e.video_id "
@@ -159,7 +159,7 @@ class AlertSender:
             silent = f" for {int((created - heartbeat).total_seconds())} s" if heartbeat else ""
             title, priority, tags = "Vesta: camera not reporting", "default", "vesta,camera-not-reporting"
             body = f"{camera} has not reported{silent}. Live monitoring and alerts for this camera are paused."
-            click = f"{self.origin}/review?workspace=monitor&camera={camera}" if self.origin else None
+            click = f"{self.origin}/review?workspace=monitor&camera={quote(str(camera))}" if self.origin else None
         else:
             # Supervised test sessions and replayed footage must never page a phone.
             if row["is_test"] or row["replay_asset_id"] or (row["live_source"] or "rtsp") != "rtsp":
@@ -181,9 +181,10 @@ class AlertSender:
             if not self.origin:
                 click = None
             elif row["boundary_camera"]:
-                click = f"{self.origin}/review?workspace=monitor&camera={camera}"
+                click = f"{self.origin}/review?workspace=monitor&camera={quote(str(camera))}"
             else:
-                click = f"{self.origin}/review?workspace=review&event={row['event_id']}"
+                video = f"&video={quote(str(row['video_id']))}" if row["video_id"] else ""
+                click = f"{self.origin}/review?workspace=review{video}&event={quote(str(row['event_id']))}"
         status, retry_after, error = self.post(title, body, priority, tags, click)
         if status is not None and 200 <= status < 300:
             self._update(row["id"], status="sent", sent_at=_iso(now), attempts=row["attempts"] + 1,

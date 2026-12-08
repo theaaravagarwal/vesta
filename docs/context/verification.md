@@ -23,7 +23,7 @@ Public source and license: [MEVA data documentation](https://mevadata.org/resour
 
 The public clips have no independently reviewed ground truth in this project. Zero candidates is not proof of safety or accuracy. Climbing, boundary entry and tampering recall, precision, false alerts per camera-hour, and target-camera performance remain unmeasured. No target-camera footage was available. The evaluator explicitly reports missing labels and failed jobs rather than inventing metrics.
 
-GPU training capability was checked with synthetic data; no behavior model was trained. Reviewed corrections export for later adjudication, not automatic training labels. Notifications remain an outbox without delivery. The service is loopback-only through SSH, with a single analysis worker; campus deployment still needs authentication, authorized camera data, labeled evaluation, measured capacity, operational ownership and incident response integration. Do not expose the current review API publicly.
+GPU training capability was checked with synthetic data; no behavior model was trained. Reviewed corrections export for later adjudication, not automatic training labels. Notifications were an outbox without delivery at the time of this check; ntfy delivery of advisory "needs review" notices was added on 2026-12-08 (see [decisions](decisions.md)). The service is loopback-only through SSH, with a single analysis worker; campus deployment still needs authentication, authorized camera data, labeled evaluation, measured capacity, operational ownership and incident response integration. Do not expose the current review API publicly.
 
 ## Repeat checks
 

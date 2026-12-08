@@ -33,7 +33,7 @@ possible tampering are examples rather than an exclusive single-class scope.
 - GPU host: RTX4090 Laptop16GB; one vision request at a time.
 - Vision baseline: qwen2.5vl:3b, exact downloaded digest recorded by host setup.
 - Temporary incident tracks only; no automatic identity enrollment or training.
-- Notification outbox only: delivery adapter is not configured.
+- Notification outbox only: delivery adapter is not configured. (Superseded 2026-12-08: optional ntfy delivery, see [decisions](decisions.md).)
 - Retention until pressure: trigger85% filesystem utilization or <50GiB free,
   recover toward75% and75GiB; caches then oldest unprotected media. Confirmed
   incidents/pinned clips protected; pause when protected evidence prevents recovery.

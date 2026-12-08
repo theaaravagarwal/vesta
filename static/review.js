@@ -275,7 +275,9 @@
       const data = await api('/api/videos');
       state.videos = Array.isArray(data.videos) ? data.videos : [];
       renderVideos();
-      if (!keepSelection && state.videos[0]) await selectVideo(state.videos[0].id);
+      const linked = !state.selectedId && new URLSearchParams(location.search).get('video');
+      if (linked && state.videos.some(v => v.id === linked)) await selectVideo(linked);
+      else if (!keepSelection && state.videos[0]) await selectVideo(state.videos[0].id);
     } catch (err) {
       clear(el.videoList);
       const p = document.createElement('p');
@@ -1879,6 +1881,8 @@
       dashboard.cameras=Array.isArray(data.cameras)?data.cameras:[];
       renderCameraSelect();
       const ids=dashboard.cameras.map(item=>(item.camera||item).id);
+      const linkedCamera=new URLSearchParams(location.search).get('camera');
+      if(!dashboard.selectedId&&linkedCamera&&ids.includes(linkedCamera))dashboard.selectedId=linkedCamera;
       if(!dashboard.selectedId&&ids.length)dashboard.selectedId=ids[0];
       if(dashboard.selectedId&&!ids.includes(dashboard.selectedId))dashboard.selectedId=null;
       await loadCameraDetail(dashboard.selectedId);

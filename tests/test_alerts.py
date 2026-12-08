@@ -204,7 +204,7 @@ class AlertTests(unittest.TestCase):
         sender.drain_once(NOW)
         self.assertEqual((self.row("k1")["status"], self.row("k1")["camera_id"]), ("sent", CAM))
         self.assertEqual(self.row("k2")["status"], "suppressed")
-        self.assertIn("workspace=review&event=k1", FakeNtfy.received[0]["headers"]["Click"])
+        self.assertIn("workspace=review&video=vk1&event=k1", FakeNtfy.received[0]["headers"]["Click"])
 
     def test_reviewed_event_not_announced_as_unreviewed(self):
         _, sender = self.configured()
