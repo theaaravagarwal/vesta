@@ -64,7 +64,18 @@ git config core.hooksPath .githooks   # commit checks: secrets, size, tests
 ./run.sh
 ```
 
+`./run.sh` runs `uv sync --frozen --extra host`. On first run it downloads the MEVA
+demo slot (about 540 MB, CC BY 4.0) into `runtime/meva`, and it builds person tracks
+for that slot if `person-detect/yolo26s.pt` exists. It then starts the server,
+prints the `/site-map` and `/review` URLs, and opens the site map. Set `NO_BROWSER=1`
+to skip opening it, for example on a remote host.
+
 Default review URL: **http://127.0.0.1:33263/review**
+
+The **Site map** page (`/site-map`) shows camera coverage, blind spots, and tracked
+people on the demo slot; see [docs/context/site-map.md](docs/context/site-map.md). The
+**Staff faces** page (`/staff-faces`) manages the adult-staff allowlist for advisory
+face matches; see [docs/context/face-allowlist.md](docs/context/face-allowlist.md).
 
 ## Environment variables
 
@@ -90,7 +101,7 @@ Default review URL: **http://127.0.0.1:33263/review**
 Example (CPU fallback + custom LLM endpoint):
 
 ```bash
-REQUIRE_GPU=0 LLAMACPP_BASE_URL=http://10.0.0.5:8080 ./run.sh
+REQUIRE_GPU=0 LLAMACPP_BASE_URL=http://10.0.0.5:8080 NO_BROWSER=1 ./run.sh
 ```
 
 ## Project layout
