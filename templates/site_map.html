@@ -29,6 +29,8 @@
         <div class="site-map-tools" role="toolbar" aria-label="Map tools">
           <button type="button" id="site-map-view" aria-keyshortcuts="T">3D view</button>
           <button type="button" id="site-map-draw" aria-pressed="false">Draw zone</button>
+          <button type="button" id="site-map-addcorner" hidden>Add corner</button>
+          <output id="site-map-cross" hidden></output>
           <button type="button" id="site-map-finish" hidden>Finish</button>
           <button type="button" id="site-map-cancel" hidden>Cancel</button>
           <form id="site-map-name-form" hidden>
@@ -37,7 +39,7 @@
           </form>
         </div>
         <div class="site-map-stage">
-          <canvas id="site-map-canvas" width="900" height="900" role="img" aria-labelledby="site-map-caption"></canvas>
+          <canvas id="site-map-canvas" width="900" height="900" role="application" tabindex="0" aria-label="Top-down site map. In zone drawing mode, arrow keys move the crosshair 1 metre, Shift and arrow 10 metres, Space adds a corner." aria-describedby="site-map-caption"></canvas>
           <div id="site-map-3d" role="img" aria-labelledby="site-map-caption" hidden></div>
         </div>
         <figcaption id="site-map-caption">Top-down view, north up. Distances in metres. In zone drawing mode, click the map to add corners.</figcaption>
@@ -47,7 +49,7 @@
           <output id="site-map-time" for="site-map-seek">0:00 / 0:00</output>
           <label>Speed <select id="site-map-speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
         </div>
-        <p class="site-map-keys">Keys: Space play or pause, Left and Right seek 5 s, T switch 3D and top-down, Enter finish zone, Esc cancel.</p>
+        <p class="site-map-keys">Keys: Space play or pause, Left and Right seek 5 s, T switch 3D and top-down, Enter finish zone, Esc cancel. Zone drawing with the map focused: arrows move the crosshair 1 m (Shift 10 m), Space adds a corner. Track links: focus a link row, then S split, U undo; M merge the two selected tracks.</p>
       </figure>
       <aside class="site-map-side" aria-label="Map details">
         <h2>Legend</h2>
@@ -64,6 +66,14 @@
         <h2>Candidate events</h2>
         <p class="site-map-note">Advisory only. Each is a track inside an approved zone, for a person to check. Select one to jump to its start.</p>
         <ul class="site-map-events" id="site-map-events"></ul>
+        <h2>Track links</h2>
+        <p class="site-map-note">Advisory. A dashed link is a guess that two tracks may be the same person, not reviewed. Split it or confirm by merging.</p>
+        <ul class="site-map-links" id="site-map-links"></ul>
+        <form class="site-map-merge" id="site-map-merge" aria-label="Merge two tracks">
+          <label>Track A <select id="site-map-pick-a"></select></label>
+          <label>Track B <select id="site-map-pick-b"></select></label>
+          <button type="submit">Merge selected</button>
+        </form>
         <h2>Restricted zones</h2>
         <ul class="site-map-zones" id="site-map-zones"></ul>
         <h2>Cameras</h2>

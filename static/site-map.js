@@ -16,8 +16,23 @@ import * as THREE from 'three';
   const el3 = $('site-map-3d'), seek = $('site-map-seek'), playBtn = $('site-map-play');
   let mode = '2d', t = 0, duration = 0, playing = false, last = 0, view2 = null;
   let drawing = null, naming = false, slot = null;
+  let links = null, corrections = [], linkNote = '', focusedLink = null, pick = [], cross = [0, 0];
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const LABEL = { 'restricted zone entry': '⚠ restricted zone entry · candidate', dwell: '⏱ dwell in restricted zone · candidate' };
+  const SHORT = { 'restricted zone entry': 'restricted zone entry', dwell: 'dwell' };
+  const AUTO_TEXT = 'possibly the same person · auto-linked, unreviewed', MANUAL_TEXT = 'linked by reviewer';
+  const isManual = l => l.kind === 'manual' || l.reviewed;
+
+  // Connector between two linked tracks: end of the earlier to start of the later, or the first common time when they overlap.
+  function linkEnds(l) {
+    const A = data.tracks.find(x => x.id === l.a), B = data.tracks.find(x => x.id === l.b);
+    if (!A || !B || !A.points.length || !B.points.length) return null;
+    const s0 = tr => tr.points[0][0], e0 = tr => tr.points[tr.points.length - 1][0];
+    const lo = Math.max(s0(A), s0(B));
+    if (lo <= Math.min(e0(A), e0(B))) return [at(A, lo), at(B, lo)];
+    const [f, g] = e0(A) < s0(B) ? [A, B] : [B, A];
+    return [at(f, e0(f)), at(g, s0(g))];
+  }
   const activeEvents = () => data.events.filter(e => t >= e.start_t && t <= e.end_t);
 
   // Interpolated [x, y, z] of a track at time s, or null when the track is not present then.
@@ -95,6 +110,7 @@ import * as THREE from 'three';
       ctx.fillText(cam.name, x + 9, y - 7);
     }
     drawZones(v);
+    drawLinks(v);
     drawTracks(v);
     // 10 m scale bar
     const bar = 10 * v.s;
@@ -122,23 +138,48 @@ import * as THREE from 'three';
     if (drawing) {
       trace(v, drawing); ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = color('--ink'); ctx.stroke(); ctx.setLineDash([]);
       for (const p of drawing) { const [x, y] = v.px(p[0], p[1]); ctx.fillStyle = color('--ink'); ctx.fillRect(x - 4, y - 4, 8, 8); }
+      if (!naming) {
+        const [x, y] = v.px(cross[0], cross[1]);
+        ctx.lineWidth = 2; ctx.strokeStyle = color('--ink');
+        ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.moveTo(x, y - 14); ctx.lineTo(x, y + 14); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+
+  function drawLinks(v) {
+    if (!links) return;
+    ctx.font = '600 12px ' + color('--font');
+    for (const l of links) {
+      const ends = linkEnds(l);
+      if (!ends) continue;
+      const [x0, y0] = v.px(ends[0][0], ends[0][1]), [x1, y1] = v.px(ends[1][0], ends[1][1]);
+      const man = isManual(l);
+      ctx.lineWidth = focusedLink === l.id ? 5 : 3; ctx.strokeStyle = color('--blue'); ctx.setLineDash(man ? [] : [8, 6]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      const txt = man ? MANUAL_TEXT : AUTO_TEXT, mx = (x0 + x1) / 2 + 4, my = (y0 + y1) / 2 - 4;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'white'; ctx.fillStyle = color('--blue');
+      ctx.strokeText(txt, mx, my); ctx.fillText(txt, mx, my);
     }
   }
 
   function drawTracks(v) {
-    const hot = new Map(activeEvents().map(e => [e.track_id, e.kind]));
+    const hot = new Map();
+    for (const e of activeEvents()) hot.set(e.track_id, [...(hot.get(e.track_id) || []), e.kind]);
     ctx.font = '600 13px ' + color('--font');
     for (const tr of data.tracks) {
       const p = at(tr, t);
       if (!p) continue;
       const [x, y] = v.px(p[0], p[1]);
       const kind = hot.get(tr.id);
+      if (pick.includes(tr.id)) { ctx.lineWidth = 3; ctx.strokeStyle = color('--blue'); ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.stroke(); }
       ctx.lineWidth = 2; ctx.strokeStyle = 'white';
       ctx.fillStyle = kind ? color('--red') : color('--ink');
       ctx.beginPath(); ctx.arc(x, y, kind ? 9 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (kind) {
         ctx.fillStyle = color('--red'); ctx.lineWidth = 3;
-        ctx.strokeText(LABEL[kind], x + 12, y + 4); ctx.fillText(LABEL[kind], x + 12, y + 4);
+        const txt = `⚠ ${kind.map(k => SHORT[k] || k).join(', ')} · candidate`;
+        ctx.strokeText(txt, x + 12, y + 4); ctx.fillText(txt, x + 12, y + 4);
       }
     }
   }
@@ -168,7 +209,7 @@ import * as THREE from 'three';
       return [dt, dd];
     }));
     document.getElementById('site-map-range').textContent = String(data.max_range_m);
-    renderEvents(); renderZones();
+    renderEvents(); renderZones(); renderLinks();
   }
 
   // ---- side panel: candidate events and zones ----
@@ -216,6 +257,71 @@ import * as THREE from 'three';
     }));
   }
 
+  // ---- track links ----
+  async function loadLinks() {
+    links = null; corrections = []; linkNote = '';
+    try {
+      const res = await fetch(`/api/site-map/${encodeURIComponent(slot)}/links`);
+      if (res.ok) { const j = await res.json(); links = j.links; corrections = j.corrections; }
+      else linkNote = res.status === 404 ? 'No track links: this slot has no track data.' : `Track links unavailable (HTTP ${res.status}).`;
+    } catch { linkNote = 'Track links unavailable.'; }
+    if (focusedLink && !(links || []).some(l => l.id === focusedLink)) focusedLink = null;
+  }
+  function setPick(ids) {
+    pick = ids;
+    $('site-map-pick-a').value = ids[0] || ''; $('site-map-pick-b').value = ids[1] || '';
+    if (gl && mode === '3d') render3d(); else redraw();
+  }
+  function renderLinks() {
+    const ul = $('site-map-links');
+    for (const [id, i] of [['site-map-pick-a', 0], ['site-map-pick-b', 1]]) {
+      const sel = $(id);
+      sel.replaceChildren(mk('option', 'Choose a track'), ...data.tracks.map(tr => Object.assign(mk('option', `${tr.id} (${tr.camera})`), { value: tr.id })));
+      sel.options[0].value = ''; sel.value = pick[i] || '';
+    }
+    if (!links) { ul.replaceChildren(mk('li', linkNote || 'Loading links…', 'meta')); return; }
+    if (!links.length) { ul.replaceChildren(mk('li', 'No links between tracks.', 'meta')); return; }
+    ul.replaceChildren(...links.map(l => {
+      const man = isManual(l), li = mk('li', undefined, man ? 'manual' : 'auto');
+      const b = mk('button', `track ${l.a} → track ${l.b}`, 'pick'); b.type = 'button'; b.dataset.link = l.id;
+      b.setAttribute('aria-pressed', String(focusedLink === l.id));
+      const gap = l.gap_s == null ? '—' : `${l.gap_s} s`, dist = l.distance_m == null ? '—' : `${l.distance_m} m`;
+      b.append(mk('span', `${l.kind} · gap ${gap} · distance ${dist}`, 'meta'), mk('span', man ? MANUAL_TEXT : AUTO_TEXT, 'meta'));
+      b.addEventListener('click', () => { focusedLink = l.id; renderLinks(); focusRow(l.id); redraw(); });
+      b.addEventListener('focus', () => { if (focusedLink !== l.id) { focusedLink = l.id; redraw(); } });
+      const row = mk('div', undefined, 'row');
+      const sp = mk('button', 'Split', 'act'); sp.type = 'button'; sp.setAttribute('aria-label', `Split link track ${l.a} to track ${l.b}`);
+      sp.addEventListener('click', () => linkAction(`${l.id}/split`, `Link split: track ${l.a} and track ${l.b} are no longer linked.`, l.id));
+      row.append(sp);
+      if (corrections.some(c => c.link_id === l.id)) {
+        const un = mk('button', 'Undo', 'act'); un.type = 'button'; un.setAttribute('aria-label', `Undo correction on link track ${l.a} to track ${l.b}`);
+        un.addEventListener('click', () => linkAction(`${l.id}/undo`, 'Correction undone.', l.id));
+        row.append(un);
+      }
+      li.append(b, row); return li;
+    }));
+  }
+  function focusRow(id) { const b = [...document.querySelectorAll('#site-map-links .pick')].find(n => n.dataset.link === id); if (b) b.focus(); }
+  async function linkAction(path, done, keep) {
+    try {
+      const j = await api('POST', `/api/site-map/${encodeURIComponent(slot)}/links/${path}`, path === 'merge' ? { a: pick[0], b: pick[1] } : undefined);
+      links = j.links; corrections = j.corrections; linkNote = '';
+      status.textContent = done;
+    } catch (err) { status.textContent = `Link change failed: ${err.message}`; return; }
+    if (!links.some(l => l.id === focusedLink)) focusedLink = null;
+    renderLinks(); if (focusedLink) focusRow(focusedLink);
+    if (mode === '3d') fill3d();
+    redraw();
+  }
+  function mergePicked() {
+    if (pick.length < 2 || !pick[0] || !pick[1] || pick[0] === pick[1]) { status.textContent = 'Select two different tracks to merge: click them on the map or choose them in the lists.'; return; }
+    linkAction('merge', `Tracks ${pick[0]} and ${pick[1]} linked by reviewer.`);
+  }
+  $('site-map-merge').addEventListener('submit', ev => { ev.preventDefault(); mergePicked(); });
+  for (const [id, i] of [['site-map-pick-a', 0], ['site-map-pick-b', 1]]) $(id).addEventListener('change', ev => {
+    const next = [...pick]; next[i] = ev.target.value; pick = next.filter(Boolean); redraw();
+  });
+
   // ---- zone drawing (top-down only) ----
   function setDrawing(on) {
     drawing = on ? [] : null; naming = false;
@@ -224,9 +330,27 @@ import * as THREE from 'three';
     $('site-map-finish').hidden = $('site-map-cancel').hidden = !on;
     $('site-map-name-form').hidden = true;
     canvas.style.cursor = on ? 'crosshair' : '';
-    if (on) status.textContent = 'Drawing zone: click the map to add corners, then Finish or Enter.';
+    $('site-map-addcorner').hidden = $('site-map-cross').hidden = !on;
+    if (on) {
+      cross = view2 ? view2.inv(canvas.width / 2, canvas.height / 2).map(n => Math.round(n)) : [0, 0];
+      showCross(); canvas.focus();
+      status.textContent = 'Drawing zone: click the map, or use arrow keys and Space on the map, to add corners, then Finish or Enter.';
+    }
     redraw();
   }
+  function showCross() { $('site-map-cross').textContent = `Crosshair x ${cross[0].toFixed(1)} m, y ${cross[1].toFixed(1)} m`; }
+  function addCorner(x, y) {
+    drawing.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+    status.textContent = `Corner ${drawing.length} added at x ${x.toFixed(1)} m, y ${y.toFixed(1)} m.`;
+    redraw();
+  }
+  $('site-map-addcorner').addEventListener('click', () => { if (drawing && !naming) { addCorner(...cross); canvas.focus(); } });
+  canvas.addEventListener('keydown', e => {
+    if (!drawing || naming || e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key], n = e.shiftKey ? 10 : 1;
+    if (d) cross = [cross[0] + d[0] * n, cross[1] + d[1] * n]; else if (e.key === ' ') addCorner(...cross); else return;
+    e.preventDefault(); e.stopPropagation(); showCross(); redraw();
+  });
   function finishDrawing() {
     if (!drawing || drawing.length < 3) { status.textContent = 'A zone needs at least 3 corners.'; return; }
     naming = true;
@@ -246,11 +370,18 @@ import * as THREE from 'three';
     zoneAction(() => api('PUT', `/api/site-map/zones/${id}`, body), 'Zone saved as draft. Approve it to produce candidates.');
   });
   canvas.addEventListener('click', ev => {
-    if (!drawing || naming || !view2) return;
+    if (naming || !view2) return;
     const r = canvas.getBoundingClientRect();
-    const [x, y] = view2.inv((ev.clientX - r.left) * canvas.width / r.width, (ev.clientY - r.top) * canvas.height / r.height);
-    drawing.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    redraw();
+    const [u, w] = [(ev.clientX - r.left) * canvas.width / r.width, (ev.clientY - r.top) * canvas.height / r.height];
+    if (drawing) { const [x, y] = view2.inv(u, w); cross = [x, y]; showCross(); addCorner(x, y); return; }
+    // Not drawing: click a track dot to select it for merging.
+    let best = null, bd = 18;
+    for (const tr of data.tracks) {
+      const p = at(tr, t); if (!p) continue;
+      const [x, y] = view2.px(p[0], p[1]), dd = Math.hypot(x - u, y - w);
+      if (dd < bd) { bd = dd; best = tr.id; }
+    }
+    if (best) { setPick(pick.includes(best) ? pick.filter(i => i !== best) : [...pick, best].slice(-2)); status.textContent = pick.length ? `Selected tracks: ${pick.join(', ')}.` : 'No tracks selected.'; }
   });
 
   // ---- 3D view (three.js; z up, drag to orbit, wheel to zoom) ----
@@ -278,12 +409,12 @@ import * as THREE from 'three';
     new ResizeObserver(redraw).observe(el3);
   }
 
-  function label(text) {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 40;
+  function label(text, w = 128) {
+    const c = document.createElement('canvas'); c.width = w; c.height = 40;
     const g = c.getContext('2d'); g.font = '600 26px sans-serif'; g.lineWidth = 6; g.strokeStyle = 'white';
     g.strokeText(text, 4, 28); g.fillStyle = '#222'; g.fillText(text, 4, 28);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-    sp.scale.set(12.8, 4, 1); return sp;
+    sp.scale.set(w / 10, 4, 1); sp.renderOrder = 10; return sp;  // after the transparent ground, or far labels are painted over
   }
 
   function fill3d() {
@@ -321,7 +452,17 @@ import * as THREE from 'three';
     gl.dots.clear();
     for (const tr of data.tracks) {
       const d = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0x222222 }));
-      scene.add(d); gl.dots.set(tr.id, d);
+      const lb = label('⚠ candidate', 180); lb.visible = false; d.userData.lb = lb; scene.add(d, lb); gl.dots.set(tr.id, d);
+    }
+    for (const l of links || []) {
+      const ends = linkEnds(l);
+      if (!ends) continue;
+      const man = isManual(l), pts = ends.map(p => new THREE.Vector3(p[0], p[1], p[2] + 0.6));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), man
+        ? new THREE.LineBasicMaterial({ color: 0x2b6487 }) : new THREE.LineDashedMaterial({ color: 0x2b6487, dashSize: 1.5, gapSize: 1 }));
+      line.computeLineDistances(); scene.add(line);
+      const lb = label(man ? MANUAL_TEXT : 'auto-linked, unreviewed', 320);
+      lb.position.set((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2, pts[0].z + 9); scene.add(lb);
     }
   }
 
@@ -337,10 +478,11 @@ import * as THREE from 'three';
     const hot = new Set(activeEvents().map(e => e.track_id));
     for (const tr of data.tracks) {
       const d = gl.dots.get(tr.id), p = at(tr, t);
-      d.visible = !!p;
+      d.visible = !!p; d.userData.lb.visible = false;
       if (!p) continue;
       d.position.set(p[0], p[1], p[2] + 0.6);
-      d.scale.setScalar(hot.has(tr.id) ? 2.2 : 1);
+      d.scale.setScalar(hot.has(tr.id) ? 2.2 : pick.includes(tr.id) ? 1.8 : 1);
+      d.userData.lb.visible = hot.has(tr.id); d.userData.lb.position.set(p[0] + 14, p[1] - 6, p[2] + 1);
       d.material.color.set(hot.has(tr.id) ? 0xa33a32 : 0x222222);
     }
     renderer.render(scene, cam);
@@ -392,6 +534,10 @@ import * as THREE from 'three';
     if (e.key === 'Escape' && (drawing || naming)) { setDrawing(false); return; }
     if (e.key === 'Enter' && drawing && !naming && !typing && tag !== 'BUTTON') { e.preventDefault(); finishDrawing(); return; }
     if (typing) return;
+    const k = e.key.toLowerCase(), inLinks = e.target.closest && e.target.closest('#site-map-links');
+    if (k === 's' && inLinks && focusedLink) { const l = links.find(x => x.id === focusedLink); if (l) linkAction(`${l.id}/split`, `Link split: track ${l.a} and track ${l.b} are no longer linked.`); return; }
+    if (k === 'u' && inLinks && focusedLink) { if (corrections.some(c => c.link_id === focusedLink)) linkAction(`${focusedLink}/undo`, 'Correction undone.'); else status.textContent = 'No correction to undo on this link.'; return; }
+    if (k === 'm') { mergePicked(); return; }
     if (e.key.toLowerCase() === 't') setMode(mode === '2d' ? '3d' : '2d');
     else if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); if (t >= duration) t = 0; play(!playing); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && tag !== 'INPUT') setTime(t + (e.key === 'ArrowRight' ? 5 : -5));
@@ -403,7 +549,7 @@ import * as THREE from 'three';
     const res = await fetch(`/api/site-map/${encodeURIComponent(name)}`);
     if (!res.ok) { status.textContent = `Slot ${name} is not available (HTTP ${res.status}).`; return; }
     data = await res.json();
-    selected = null;
+    selected = null; pick = [];
     duration = Math.max(0, ...data.tracks.flatMap(tr => tr.points.map(p => p[0])));
     t = keepTime ? Math.min(t, duration) : 0;
     play(false);
@@ -411,6 +557,7 @@ import * as THREE from 'three';
     document.getElementById('site-map-source').textContent = data.source_note;
     status.textContent = `${data.cameras.length} cameras, ${data.tracks.length} tracks, ${data.events.length} candidate events in slot ${data.slot}.`
       + (duration ? '' : ' No track data for this slot yet, so replay is off.');
+    await loadLinks();
     renderSide();
     if (mode === '3d') fill3d();
     redraw();
