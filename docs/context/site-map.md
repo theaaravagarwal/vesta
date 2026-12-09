@@ -23,7 +23,7 @@ A side panel holds the legend, the camera list, and a facts panel. Each camera i
 
 The facts panel states the data source ("Public MEVA replay (Muscatatuck site), not this campus."), the license, the frame, and the covered area.
 
-The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are frame-synced. G336 is about 170 m from G341 and G436. At a 60 m range, G336's coverage does not overlap theirs. The covered area is 2,650 m² of 129,860 m² of modelled ground.
+The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are aligned on the seconds in their filenames. The alignment is checked against the clip table, and a mismatch beyond the stated precision stops `site_tracks` unless `--allow-clock-mismatch` is given. Alignment is about ±1 s, not frame-level. G336 is about 170 m from G341 and G436. At a 60 m range, G336's coverage does not overlap theirs. The covered area is 2,650 m² of 129,860 m² of modelled ground.
 
 ## Data and license
 
@@ -80,16 +80,18 @@ The fetch refuses:
 
 ## Slices 2 and 3
 
-Ground error against MEVA GPS loggers, over 30 tracks: median 2.36 m, p90 6.55 m. This understates error. Association is nearest-neighbour, the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
+Ground error against MEVA GPS loggers: 2.36 m median and 6.55 m p90, over per-track medians, from 30 of 33 tracks. Each track is matched to the nearest of 88 loggers, and distances are capped at 10 m. Uncapped, the figures are 2.45 m and 6.95 m. Still understated: the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
 
 The cross-view check had no qualifying pairs in this slot. The stop rule (ship the top-down view only if ground error is above 3 m) was therefore inconclusive. The 3D view was kept.
 
 Cross-camera links are proposed when:
 
-- a track ends and another starts within 60 s, and the distance fits a handoff at up to 2 m/s plus 3 m slack (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0), or
-- two tracks overlap within 2 m (`BEHAVIOR_LINK_OVERLAP_M`, default 2.0).
+- a track ends and another starts within 30 s (`BEHAVIOR_LINK_MAX_GAP_S`), and the distance fits a handoff at up to 2 m/s (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0) plus 5 m slack, up to 60 m (`BEHAVIOR_LINK_MAX_HANDOFF_M`), or
+- two tracks overlap within 5 m (`BEHAVIOR_LINK_OVERLAP_M`, default 5.0).
 
-Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Links never carry identity.
+The shipped slot gives 8 handoff links and 0 overlap links.
+
+Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Each one records the SHA-256 of `tracks.json`. After tracks are rebuilt, or a track id disappears, a correction is reported as stale and is not applied. Undo appends to the correction history instead of deleting. `by` is recorded from `Tailscale-User-Login` only when Tailscale access is enabled. Writes take a single-process lock. Links never carry identity.
 
 Appearance similarity has an HSV histogram helper, but nothing uses it yet. `tracks.json` has no boxes to sample from.
 

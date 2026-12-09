@@ -16,7 +16,7 @@ Vesta is a human-reviewed safety aid for turning uploaded video into candidate o
 
 ## Positioning
 
-The product presents model output as an advisory candidate with evidence, uncertainty, and a correction path. It does not present an automated finding about intent, guilt, or authorization. Identity appears only as an advisory "staff match" for adult staff who opted in and were enrolled by hand. Students are never enrolled or matched.
+The product presents model output as an advisory candidate with evidence, uncertainty, and a correction path. It does not present an automated finding about intent, guilt, or authorization. Identity appears only as an advisory "staff match" for adult staff who opted in and were enrolled by hand. Students must never be enrolled. That rule is policy, enforced only by the required opt-in checkbox and the "adult staff only" notice. A wrong match is possible, because the false-match rate is nonzero.
 
 ## Operating Context
 
@@ -39,7 +39,7 @@ Review happens after video upload in a browser, often while an analysis job is s
 
 ## Evidence on Hand
 
-The implementation contract and project context provide API response shapes and safety boundaries. Measurements so far use public data from other sources: MEVA footage (CC BY 4.0, a site other than this campus) for the site map and ground-error checks, and LFW web photos for the face threshold. The LFW threshold says nothing about CCTV range, angle or lighting. No campus camera footage has been measured. Notice delivery through ntfy exists since 2026-12-08; its latency and the review burden it creates are unmeasured.
+The implementation contract and project context provide API response shapes and safety boundaries. Measurements so far use public data from other sources: MEVA footage (CC BY 4.0, a site other than this campus) for the site map and ground-error checks, and LFW web photos for the face threshold. The LFW threshold says nothing about children's false-match rate or about CCTV range, angle or lighting. No campus camera footage has been measured. Notice delivery through ntfy exists since 2026-12-08; its latency and the review burden it creates are unmeasured.
 
 ## Product Principles
 
