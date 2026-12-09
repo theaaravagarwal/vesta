@@ -119,7 +119,7 @@ See [face-allowlist.md](face-allowlist.md) and [site-map.md](site-map.md).
 
 ## Held-out result for the frozen configuration (2026-12-08)
 
-Frozen configuration: `qwen3-vl:8b-instruct`, baseline prompt, 8 frames per 8 s window, merge gap 4 s (config version `temporal-v3-bounded-r2-gap4-fps1-evidence2`). Held-out splits of the same two manifests, scored once.
+Frozen configuration: `qwen3-vl:8b-instruct`, baseline prompt, 8 frames per 8 s window, merge gap 4 s (config version `temporal-v3-bounded-r2-gap4-fps1-evidence2`). Held-out splits, scored once: positives from `public-positives-v1.json`, hard negatives from `meva-hard-negatives-v2.json` (53 clips). The development negatives were `meva-hard-negatives-v1.json` development (67 clips), which is a subset of v2 development; no clip or source video is shared with the v2 held-out split, whose cameras (G300, G328, G331, G341, G421, G436, G509) are all absent from the development negatives.
 
 | Split | Result |
 |---|---|
