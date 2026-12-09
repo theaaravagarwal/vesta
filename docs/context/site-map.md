@@ -23,7 +23,7 @@ A side panel holds the legend, the camera list, and a facts panel. Each camera i
 
 The facts panel states the data source ("Public MEVA replay (Muscatatuck site), not this campus."), the license, the frame, and the covered area.
 
-The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are aligned on the seconds in their filenames. The alignment is checked against the clip table, and a mismatch beyond the stated precision stops `site_tracks` unless `--allow-clock-mismatch` is given. Alignment is about ±1 s, not frame-level. G336 is about 170 m from G341 and G436. At an 80 m range, G336's coverage does not overlap theirs. The covered area is 2,650 m² of 129,860 m² of modelled ground.
+The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are aligned on the seconds in their filenames. The alignment is checked against the clip table, and a mismatch beyond the stated precision stops `site_tracks` unless `--allow-clock-mismatch` is given. Alignment is about ±1 s, not frame-level. G336 is about 170 m from G341 and G436. At an 80 m range, G336's coverage does not overlap theirs. The covered area is 5,384 m² of 129,860 m² of modelled ground.
 
 ## Data and license
 
@@ -73,7 +73,7 @@ The fetch refuses:
 
 - Coverage is at ground level only. Buildings clip a coverage edge, but shadows inside a view are not modelled.
 - Empty grid cells let rays pass through them, so a gap in the mesh can show as coverage.
-- Error grows with distance from the camera.
+- Error does not grow steadily with distance in this slot (see the bands below). Do not read it as a distance model.
 - G299 and G330 are excluded.
 - Ground error is measured against MEVA GPS loggers only (see below). It understates true error.
 - This is public data from another site. It makes no accuracy claim for the campus.
@@ -88,7 +88,7 @@ Ground error against MEVA GPS loggers: 2.36 m median and 6.55 m p90, over per-tr
 | G341 | 11 of 11 | 2.75 m | 4.27 m |
 | G436 | 8 of 8 | 2.98 m | 5.48 m |
 
-By camera-to-point distance (per point, matched tracks): under 40 m, 42 points, 6.5 m median; 40 to 60 m, 137 points, 1.35 m; 60 to 80 m, 691 points, 2.91 m median and 5.52 m p90. The under-40 m band is a handful of tracks, so it is not a trend. G341 and G436 see people only at 60 to 80 m, where ground error is larger and each pixel covers more ground, so their points are the least reliable. `ground_error.json` holds these figures. Still understated: the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
+By camera-to-point distance (per point, matched tracks): under 40 m, 42 points, 6.5 m median; 40 to 60 m, 137 points, 1.35 m; 60 to 80 m, 691 points, 2.91 m median and 5.52 m p90. The under-40 m band is the worst (p90 6.81 m) but it is two tracks, both from G336 (G336:12 with 29 points, G336:2 with 4), plus 9 points from two others. The frames show clean foot points on open paving with no occlusion, and the matched logger projects onto empty pavement or off the image, 6.5 to 6.9 m away. The likely cause is that these people carry no logger and the nearest-neighbour match picked someone else's, so the band measures a bad association, not camera error. It is not a trend. G341 and G436 see people only at 60 to 80 m, where each pixel covers more ground, so their points are the least certain. `ground_error.json` holds these figures. Still understated: the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
 
 The cross-view check had no qualifying pairs in this slot. The stop rule (ship the top-down view only if ground error is above 3 m) was therefore inconclusive. The 3D view was kept.
 
@@ -97,7 +97,9 @@ Cross-camera links are proposed when:
 - a track ends and another starts within 30 s (`BEHAVIOR_LINK_MAX_GAP_S`), and the distance fits a handoff at up to 2 m/s (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0) plus 5 m slack, up to 60 m (`BEHAVIOR_LINK_MAX_HANDOFF_M`), or
 - two tracks overlap within 5 m (`BEHAVIOR_LINK_OVERLAP_M`, default 5.0).
 
-The shipped slot gives 8 handoff links and 0 overlap links.
+The shipped slot gives 8 handoff links and 0 overlap links. All 8 join G341 and G436 (gaps 4 to 23 s, distances 7.8 to 19.6 m); G336 is too far away to link.
+
+Link correctness is unverified. As a weak proxy, each link's two tracks were matched to their nearest GPS logger (as in the ground error). Only 1 of 8 links has the same nearest logger on both sides within 10 m. The other 7 pair G341 tracks nearest logger G581 with G436 tracks nearest logger G583, so the proxy cannot confirm them. They may be two people walking together, or links to a different person. Nearest-neighbour matching is noisy, so this is not an accuracy figure.
 
 Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Each one records the SHA-256 of `tracks.json`. After tracks are rebuilt, or a track id disappears, a correction is reported as stale and is not applied. Undo appends to the correction history instead of deleting. The Track links panel lists active corrections with an Undo button (a split link has no row), and shows how many stale corrections are not applied. `by` is recorded from `Tailscale-User-Login` only when Tailscale access is enabled. Writes take a single-process lock. Links never carry identity.
 
