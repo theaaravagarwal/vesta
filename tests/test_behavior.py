@@ -636,6 +636,31 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual([c["decision"] for c in trace["candidates"]], ["rejected", "accepted"])
         self.assertEqual(trace["candidates"][0]["reason"], "no_specific_physical_incident")
 
+    def test_bad_span_is_dropped_and_point_event_widened_without_failing_clip(self):
+        sampled = self.temp / "000001.jpg"
+        sampled.write_bytes(b"frame")
+
+        class Analyzer(FakeAnalyzer):
+            def frames(self, *args):
+                return [sampled]
+
+            def infer(self, *args):
+                return [
+                    {"start_s": 30, "end_s": 40, "action": "climbing",
+                     "description": "A person climbs over a fence", "evidence": ["Leg over fence"], "uncertainty": ""},
+                    {"start_s": 3, "end_s": 3, "action": "climbing",
+                     "description": "A person climbs over a fence", "evidence": ["Leg over fence"], "uncertainty": ""},
+                ]
+
+        worker = self._analysis_job(Analyzer(), duration=8.0)
+        with patch.object(worker, "_save_event") as save:
+            worker.run_job("j")
+        self.assertEqual(tuple(self.store.one("SELECT status,error FROM jobs WHERE id='j'")), ("done", None))
+        trace = export_candidates(self.store.db_path, "v")
+        self.assertEqual([(c["decision"], c["reason"]) for c in trace["candidates"]], [("rejected", "invalid_span"), ("accepted", "")])
+        self.assertEqual((trace["candidates"][1]["start_s"], trace["candidates"][1]["end_s"]), (2.0, 4.0))
+        save.assert_called_once()
+
     def _analysis_job(self, analyzer, duration=12.0):
         source = self.store.media / "v.mp4"
         source.write_bytes(b"media")

@@ -309,8 +309,13 @@ class BehaviorWorker:
                     raise RuntimeError(
                         "model returned invalid event timestamps"
                     ) from exc
-                if not math.isfinite(a) or not math.isfinite(b) or b <= a:
-                    raise RuntimeError("model returned invalid event span")
+                if math.isfinite(a) and a == b:
+                    # A point event (start == end) gets a 2 s span inside the window.
+                    a, b = max(start, a - 1.0), min(end, b + 1.0)
+                span_ok = math.isfinite(a) and math.isfinite(b) and b > a
+                if not span_ok:
+                    # One unusable span is dropped and traced; it no longer fails the whole clip.
+                    a, b = start, end
                 action = str(x.get("action", ""))
                 if action not in {
                     "climbing",
@@ -320,7 +325,7 @@ class BehaviorWorker:
                     "other_observable_event",
                 }:
                     raise RuntimeError("model returned an invalid action tag")
-                reason = _candidate_rejection_reason(x)
+                reason = _candidate_rejection_reason(x) if span_ok else "invalid_span"
                 self.store.run(
                     "INSERT INTO candidate_traces VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (uuid.uuid4().hex, j["id"], v["id"], n, a, b, action,
