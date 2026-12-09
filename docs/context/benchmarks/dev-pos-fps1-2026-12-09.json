@@ -1,0 +1,1116 @@
+{
+ "date": "2026-12-09",
+ "purpose": "Development split of public-positives-v1, qwen3-vl:8b-instruct, baseline r2 prompt, 8 frames per 8 s window (BEHAVIOR_SAMPLE_FPS=1), gate on; shards sim-pos-q3i-fps1, -b and -c merged. Two of 33 manifest clips (dcsass-stealing014-x264, fence-train-fence-climbing-3) have no finished prediction in any shard and are recorded as missing; scored on the 31 present.",
+ "verdict": "See decisions.md, frame rate frozen for held-out scoring (2026-12-08). Not a deployment claim.",
+ "temporal_iou_threshold": 0.3,
+ "manifest": {
+  "path": "runs/shards/pos-dev.json",
+  "sha256": "08feff34b0dfbb72dc2ef0dad556c52ce123368a3e42562b98f707cd1aa768a8",
+  "clips": [
+   "dcsass-burglary001-x264",
+   "dcsass-burglary004-x264",
+   "dcsass-burglary009-x264",
+   "dcsass-burglary011-x264",
+   "dcsass-burglary014-x264",
+   "dcsass-burglary017-x264",
+   "dcsass-burglary022-x264",
+   "dcsass-burglary026-x264",
+   "dcsass-burglary037-x264",
+   "dcsass-burglary041-x264",
+   "dcsass-burglary072-x264",
+   "dcsass-burglary074-x264",
+   "dcsass-burglary084-x264",
+   "dcsass-burglary094-x264",
+   "dcsass-stealing010-x264",
+   "dcsass-stealing014-x264",
+   "dcsass-stealing080-x264",
+   "dcsass-stealing083-x264",
+   "dcsass-vandalism004-x264",
+   "dcsass-vandalism017-x264",
+   "dcsass-vandalism028-x264",
+   "dcsass-vandalism030-x264",
+   "dcsass-vandalism036-x264",
+   "dcsass-vandalism037-x264",
+   "dcsass-vandalism045-x264",
+   "fence-test-fence-climbing-1",
+   "fence-train-fence-climbing-3",
+   "fence-train-suspicious10",
+   "fence-train-suspicious3",
+   "fence-train-suspicious4",
+   "fence-train-suspicious6",
+   "fence-train-suspicious7",
+   "fence-train-suspicous1"
+  ],
+  "labeled_events": 43
+ },
+ "provenance": {
+  "git_head": "53972db1249c958dd7bbccec4d5a57b8badca581",
+  "git_dirty": true,
+  "source_sha256": {
+   "behavior/__init__.py": "bb6e661823268d84db4482aae6cbcc812e16c800a0073c171b537ea93ca20e90",
+   "behavior/analyzer.py": "8a61ee5f83931f7f6134405b6b2152396994611be319b002b08596d55397286f",
+   "behavior/worker.py": "e684dc5126a3b090fc246d33ab4af6175db1ea3f352cfacdb9ba3f7cb8a21f3b",
+   "behavior/views.py": "f5cc051e94d3d60d10c0a25ca09074b08e8a22bb828315d1488f238e65a4ca47",
+   "evaluation/metrics.py": "effee6f05db66a46619efa92bddc6d6fe27c59810e9ef7c7552c8dfd0a72de8e"
+  },
+  "gpu": null,
+  "models": null,
+  "camera_accessed": false
+ },
+ "offline_sweeps": {},
+ "runs": {
+  "baseline-r2-fps1": {
+   "predictions_path": "runs/shards/pos-fps1-merged/predictions.json",
+   "run": {
+    "started_at": "2026-12-09T03:35:56Z",
+    "manifest": "runs/pos-dev.json",
+    "base_url": "http://127.0.0.1:33280",
+    "model": "qwen3-vl:8b-instruct",
+    "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+   },
+   "operating_point": {
+    "model": "qwen3-vl:8b-instruct",
+    "config_version": "temporal-v3-bounded-r2-fps1-evidence2",
+    "event_policy": "not recorded",
+    "track_sampling": "not recorded",
+    "frame_width": "not recorded",
+    "vlm_json_fallback": "not recorded",
+    "merge_gap_s": "not recorded",
+    "focus_view": "not recorded",
+    "matching": {
+     "temporal_iou_threshold": 0.3,
+     "ignore_action": false
+    },
+    "strict": {
+     "true_positive": 17,
+     "false_positive": 18,
+     "false_negative": 24,
+     "precision": 0.4857142857142857,
+     "recall": 0.4146341463414634
+    }
+   },
+   "clips": {
+    "dcsass-burglary004-x264": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 36.106,
+     "error": null
+    },
+    "dcsass-burglary009-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 86.124,
+     "error": null
+    },
+    "dcsass-burglary011-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 74.111,
+     "error": null
+    },
+    "dcsass-burglary014-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 76.116,
+     "error": null
+    },
+    "dcsass-burglary017-x264": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 84.137,
+     "error": null
+    },
+    "dcsass-burglary022-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 86.129,
+     "error": null
+    },
+    "dcsass-burglary026-x264": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 36.142,
+     "error": null
+    },
+    "dcsass-burglary037-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 88.124,
+     "error": null
+    },
+    "dcsass-burglary041-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 36.09,
+     "error": null
+    },
+    "dcsass-burglary072-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 62.104,
+     "error": null
+    },
+    "dcsass-burglary074-x264": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 86.131,
+     "error": null
+    },
+    "dcsass-burglary001-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 154.192,
+     "error": null
+    },
+    "dcsass-burglary084-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 144.173,
+     "error": null
+    },
+    "dcsass-burglary094-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 12.071,
+     "error": null
+    },
+    "dcsass-stealing010-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 40.092,
+     "error": null
+    },
+    "dcsass-stealing080-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 34.083,
+     "error": null
+    },
+    "dcsass-stealing083-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 100.136,
+     "error": null
+    },
+    "dcsass-vandalism004-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 62.112,
+     "error": null
+    },
+    "dcsass-vandalism017-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 34.088,
+     "error": null
+    },
+    "dcsass-vandalism028-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 114.156,
+     "error": null
+    },
+    "dcsass-vandalism030-x264": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 46.092,
+     "error": null
+    },
+    "dcsass-vandalism036-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 36.09,
+     "error": null
+    },
+    "dcsass-vandalism037-x264": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 100.135,
+     "error": null
+    },
+    "dcsass-vandalism045-x264": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 168.216,
+     "error": null
+    },
+    "fence-test-fence-climbing-1": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 82.188,
+     "error": null
+    },
+    "fence-train-suspicious10": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 12.121,
+     "error": null
+    },
+    "fence-train-suspicious3": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 20.079,
+     "error": null
+    },
+    "fence-train-suspicious4": {
+     "status": "done",
+     "candidate_count": 5,
+     "elapsed_s": 356.342,
+     "error": null
+    },
+    "fence-train-suspicious6": {
+     "status": "done",
+     "candidate_count": 3,
+     "elapsed_s": 32.135,
+     "error": null
+    },
+    "fence-train-suspicious7": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 38.194,
+     "error": null
+    },
+    "fence-train-suspicous1": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 122.154,
+     "error": null
+    }
+   },
+   "metrics": {
+    "action_aware": {
+     "run": {
+      "started_at": "2026-12-09T03:35:56Z",
+      "manifest": "runs/pos-dev.json",
+      "base_url": "http://127.0.0.1:33280",
+      "model": "qwen3-vl:8b-instruct",
+      "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+     },
+     "by_action": {
+      "object_tampering": {
+       "true_positive": 2,
+       "false_positive": 7,
+       "false_negative": 8
+      },
+      "access_interaction": {
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      "boundary_entry": {
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 5
+      },
+      "climbing": {
+       "true_positive": 10,
+       "false_positive": 6,
+       "false_negative": 4
+      },
+      "other_observable_event": {
+       "true_positive": 3,
+       "false_positive": 3,
+       "false_negative": 6
+      }
+     },
+     "matching_mode": "action_aware_temporal",
+     "temporal_iou_threshold": 0.3,
+     "true_positive": 17,
+     "false_positive": 18,
+     "false_negative": 24,
+     "precision": 0.4857142857142857,
+     "recall": 0.4146341463414634,
+     "strict": {
+      "true_positive": 17,
+      "false_positive": 18,
+      "false_negative": 24,
+      "precision": 0.4857142857142857,
+      "recall": 0.4146341463414634
+     },
+     "precision_wilson_95": [
+      0.32993980391252736,
+      0.6443146037328837
+     ],
+     "recall_wilson_95": [
+      0.2775633082533015,
+      0.5663316464316339
+     ],
+     "false_alerts_per_video_hour": 69.04635055940331,
+     "ordinary_false_alerts": 0,
+     "ordinary_false_alerts_per_video_hour": null,
+     "ordinary_reviewed_successful_clips": 0,
+     "ordinary_reviewed_successful_seconds": 0.0,
+     "mean_start_error_s": 2.411764705882353,
+     "mean_end_error_s": 2.521588235294117,
+     "evaluated_seconds": 938.5,
+     "evaluated_clips": [
+      "dcsass-burglary001-x264",
+      "dcsass-burglary004-x264",
+      "dcsass-burglary009-x264",
+      "dcsass-burglary011-x264",
+      "dcsass-burglary014-x264",
+      "dcsass-burglary017-x264",
+      "dcsass-burglary022-x264",
+      "dcsass-burglary026-x264",
+      "dcsass-burglary037-x264",
+      "dcsass-burglary041-x264",
+      "dcsass-burglary072-x264",
+      "dcsass-burglary074-x264",
+      "dcsass-burglary084-x264",
+      "dcsass-burglary094-x264",
+      "dcsass-stealing010-x264",
+      "dcsass-stealing080-x264",
+      "dcsass-stealing083-x264",
+      "dcsass-vandalism004-x264",
+      "dcsass-vandalism017-x264",
+      "dcsass-vandalism028-x264",
+      "dcsass-vandalism030-x264",
+      "dcsass-vandalism036-x264",
+      "dcsass-vandalism037-x264",
+      "dcsass-vandalism045-x264",
+      "fence-test-fence-climbing-1",
+      "fence-train-suspicious10",
+      "fence-train-suspicious3",
+      "fence-train-suspicious4",
+      "fence-train-suspicious6",
+      "fence-train-suspicious7",
+      "fence-train-suspicous1"
+     ],
+     "unreviewed_clips": [],
+     "missing_predictions": [
+      "dcsass-stealing014-x264",
+      "fence-train-fence-climbing-3"
+     ],
+     "failed_predictions": [],
+     "clip_outcomes": [
+      {
+       "id": "dcsass-burglary001-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary004-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 2,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-burglary009-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary011-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-burglary014-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary017-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 2,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary022-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary026-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 2,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary037-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary041-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary072-x264",
+       "label_status": "reviewed",
+       "duration_s": 26.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-burglary074-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary084-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary094-x264",
+       "label_status": "reviewed",
+       "duration_s": 6.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-stealing010-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-stealing014-x264",
+       "label_status": "reviewed",
+       "duration_s": 45.0,
+       "status": "missing",
+       "true_positive": null,
+       "false_positive": null,
+       "false_negative": null
+      },
+      {
+       "id": "dcsass-stealing080-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-stealing083-x264",
+       "label_status": "reviewed",
+       "duration_s": 48.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism004-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism017-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism028-x264",
+       "label_status": "reviewed",
+       "duration_s": 48.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism030-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism036-x264",
+       "label_status": "reviewed",
+       "duration_s": 13.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-vandalism037-x264",
+       "label_status": "reviewed",
+       "duration_s": 45.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism045-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "fence-test-fence-climbing-1",
+       "label_status": "reviewed",
+       "duration_s": 25.77,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-fence-climbing-3",
+       "label_status": "reviewed",
+       "duration_s": 50.0,
+       "status": "missing",
+       "true_positive": null,
+       "false_positive": null,
+       "false_negative": null
+      },
+      {
+       "id": "fence-train-suspicious10",
+       "label_status": "reviewed",
+       "duration_s": 5.43,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious3",
+       "label_status": "reviewed",
+       "duration_s": 8.4,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 2
+      },
+      {
+       "id": "fence-train-suspicious4",
+       "label_status": "reviewed",
+       "duration_s": 121.6,
+       "status": "reviewed_successful",
+       "true_positive": 3,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious6",
+       "label_status": "reviewed",
+       "duration_s": 12.2,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious7",
+       "label_status": "reviewed",
+       "duration_s": 13.5,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicous1",
+       "label_status": "reviewed",
+       "duration_s": 40.6,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      }
+     ],
+     "coverage": {
+      "reviewed_successful": {
+       "clips": 31,
+       "seconds": 938.5
+      },
+      "failed": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "missing": {
+       "clips": 2,
+       "seconds": 95.0
+      },
+      "unreviewed": {
+       "clips": 0,
+       "seconds": 0.0
+      }
+     },
+     "complete": false,
+     "note": "Conditional on successfully analyzed, reviewed clips. Failures are not safe negatives. Wilson intervals treat events as independent; correlated camera/session data needs grouped analysis.",
+     "processing": {
+      "clips_with_elapsed_s": 31,
+      "elapsed_s_total": 2460.163,
+      "elapsed_s_mean": 79.36009677419355
+     }
+    },
+    "action_agnostic": {
+     "run": {
+      "started_at": "2026-12-09T03:35:56Z",
+      "manifest": "runs/pos-dev.json",
+      "base_url": "http://127.0.0.1:33280",
+      "model": "qwen3-vl:8b-instruct",
+      "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+     },
+     "by_action": {},
+     "matching_mode": "action_agnostic_temporal",
+     "temporal_iou_threshold": 0.3,
+     "true_positive": 22,
+     "false_positive": 13,
+     "false_negative": 19,
+     "precision": 0.6285714285714286,
+     "recall": 0.5365853658536586,
+     "strict": {
+      "true_positive": 22,
+      "false_positive": 13,
+      "false_negative": 19,
+      "precision": 0.6285714285714286,
+      "recall": 0.5365853658536586
+     },
+     "precision_wilson_95": [
+      0.46336640488021064,
+      0.7683439263110894
+     ],
+     "recall_wilson_95": [
+      0.38746215345974366,
+      0.6794400088181413
+     ],
+     "false_alerts_per_video_hour": 49.86680873734683,
+     "ordinary_false_alerts": 0,
+     "ordinary_false_alerts_per_video_hour": null,
+     "ordinary_reviewed_successful_clips": 0,
+     "ordinary_reviewed_successful_seconds": 0.0,
+     "mean_start_error_s": 2.090909090909091,
+     "mean_end_error_s": 2.084863636363636,
+     "evaluated_seconds": 938.5,
+     "evaluated_clips": [
+      "dcsass-burglary001-x264",
+      "dcsass-burglary004-x264",
+      "dcsass-burglary009-x264",
+      "dcsass-burglary011-x264",
+      "dcsass-burglary014-x264",
+      "dcsass-burglary017-x264",
+      "dcsass-burglary022-x264",
+      "dcsass-burglary026-x264",
+      "dcsass-burglary037-x264",
+      "dcsass-burglary041-x264",
+      "dcsass-burglary072-x264",
+      "dcsass-burglary074-x264",
+      "dcsass-burglary084-x264",
+      "dcsass-burglary094-x264",
+      "dcsass-stealing010-x264",
+      "dcsass-stealing080-x264",
+      "dcsass-stealing083-x264",
+      "dcsass-vandalism004-x264",
+      "dcsass-vandalism017-x264",
+      "dcsass-vandalism028-x264",
+      "dcsass-vandalism030-x264",
+      "dcsass-vandalism036-x264",
+      "dcsass-vandalism037-x264",
+      "dcsass-vandalism045-x264",
+      "fence-test-fence-climbing-1",
+      "fence-train-suspicious10",
+      "fence-train-suspicious3",
+      "fence-train-suspicious4",
+      "fence-train-suspicious6",
+      "fence-train-suspicious7",
+      "fence-train-suspicous1"
+     ],
+     "unreviewed_clips": [],
+     "missing_predictions": [
+      "dcsass-stealing014-x264",
+      "fence-train-fence-climbing-3"
+     ],
+     "failed_predictions": [],
+     "clip_outcomes": [
+      {
+       "id": "dcsass-burglary001-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary004-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary009-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary011-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary014-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary017-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary022-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary026-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 2,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary037-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary041-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary072-x264",
+       "label_status": "reviewed",
+       "duration_s": 26.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-burglary074-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-burglary084-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-burglary094-x264",
+       "label_status": "reviewed",
+       "duration_s": 6.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-stealing010-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 2
+      },
+      {
+       "id": "dcsass-stealing014-x264",
+       "label_status": "reviewed",
+       "duration_s": 45.0,
+       "status": "missing",
+       "true_positive": null,
+       "false_positive": null,
+       "false_negative": null
+      },
+      {
+       "id": "dcsass-stealing080-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-stealing083-x264",
+       "label_status": "reviewed",
+       "duration_s": 48.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism004-x264",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism017-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism028-x264",
+       "label_status": "reviewed",
+       "duration_s": 48.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism030-x264",
+       "label_status": "reviewed",
+       "duration_s": 15.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism036-x264",
+       "label_status": "reviewed",
+       "duration_s": 13.0,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "dcsass-vandalism037-x264",
+       "label_status": "reviewed",
+       "duration_s": 45.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "dcsass-vandalism045-x264",
+       "label_status": "reviewed",
+       "duration_s": 60.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 1
+      },
+      {
+       "id": "fence-test-fence-climbing-1",
+       "label_status": "reviewed",
+       "duration_s": 25.77,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-fence-climbing-3",
+       "label_status": "reviewed",
+       "duration_s": 50.0,
+       "status": "missing",
+       "true_positive": null,
+       "false_positive": null,
+       "false_negative": null
+      },
+      {
+       "id": "fence-train-suspicious10",
+       "label_status": "reviewed",
+       "duration_s": 5.43,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious3",
+       "label_status": "reviewed",
+       "duration_s": 8.4,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 1
+      },
+      {
+       "id": "fence-train-suspicious4",
+       "label_status": "reviewed",
+       "duration_s": 121.6,
+       "status": "reviewed_successful",
+       "true_positive": 3,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious6",
+       "label_status": "reviewed",
+       "duration_s": 12.2,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicious7",
+       "label_status": "reviewed",
+       "duration_s": 13.5,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "fence-train-suspicous1",
+       "label_status": "reviewed",
+       "duration_s": 40.6,
+       "status": "reviewed_successful",
+       "true_positive": 1,
+       "false_positive": 0,
+       "false_negative": 0
+      }
+     ],
+     "coverage": {
+      "reviewed_successful": {
+       "clips": 31,
+       "seconds": 938.5
+      },
+      "failed": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "missing": {
+       "clips": 2,
+       "seconds": 95.0
+      },
+      "unreviewed": {
+       "clips": 0,
+       "seconds": 0.0
+      }
+     },
+     "complete": false,
+     "note": "Conditional on successfully analyzed, reviewed clips. Failures are not safe negatives. Wilson intervals treat events as independent; correlated camera/session data needs grouped analysis.",
+     "processing": {
+      "clips_with_elapsed_s": 31,
+      "elapsed_s_total": 2460.163,
+      "elapsed_s_mean": 79.36009677419355
+     }
+    }
+   }
+  }
+ }
+}

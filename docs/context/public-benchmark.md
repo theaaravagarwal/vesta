@@ -18,6 +18,10 @@ readable as what was true then.
 | 2026-12-08 | [Night detection](night-detection.md) | `yolo26s.pt` person class on LLVIP and ExDark | Baseline; night recall is low | [night-detector-2026-12-08.json](benchmarks/night-detector-2026-12-08.json) |
 | 2026-12-08 | [Gate and merge decisions](decisions.md) | `qwen3-vl:8b-instruct` on public positives, dev split (33 clips, 43 events) | Baseline for the 4 s merge default; recall under half | [dev-pos-2026-12-08.json](benchmarks/dev-pos-2026-12-08.json) |
 | 2026-12-08 | [Gate and merge decisions](decisions.md) | `qwen3-vl:8b-instruct` on MEVA hard negatives, dev split (67 clips, 0.56 h) | About 21 false alerts per hour at the default operating point | [dev-neg-2026-12-08.json](benchmarks/dev-neg-2026-12-08.json) |
+| 2026-12-09 | [Frame rate frozen](decisions.md) | `qwen3-vl:8b-instruct`, 8 frames per window, dev positives (31 of 33 clips scored; 2 missing) | Dev numbers behind the frame-rate choice | [dev-pos-fps1-2026-12-09.json](benchmarks/dev-pos-fps1-2026-12-09.json) |
+| 2026-12-09 | [Frame rate frozen](decisions.md) | `qwen3-vl:8b-instruct`, 8 frames per window, MEVA hard negatives, dev split (67 clips) | Dev numbers behind the frame-rate choice | [dev-neg-fps1-2026-12-09.json](benchmarks/dev-neg-fps1-2026-12-09.json) |
+| 2026-12-09 | [Frame rate frozen](decisions.md) | Frozen config (8 frames, gap 4 s), held-out positives (16 clips) | Held-out result, single run | [heldout-pos-fps1-2026-12-09.json](benchmarks/heldout-pos-fps1-2026-12-09.json) |
+| 2026-12-09 | [Frame rate frozen](decisions.md) | Frozen config (8 frames, gap 4 s), held-out hard negatives (53 clips) | Held-out result, single run | [heldout-neg-fps1-2026-12-09.json](benchmarks/heldout-neg-fps1-2026-12-09.json) |
 
 No run in this table establishes accuracy on the target camera. All of them use
 small, selected public clips.

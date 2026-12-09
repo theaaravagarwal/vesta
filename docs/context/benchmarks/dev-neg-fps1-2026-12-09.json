@@ -1,0 +1,2186 @@
+{
+ "date": "2026-12-09",
+ "purpose": "Development split of meva-hard-negatives-v1, qwen3-vl:8b-instruct, baseline r2 prompt, 8 frames per 8 s window (BEHAVIOR_SAMPLE_FPS=1), gate on; shards sim-neg-fps1-a and -b merged.",
+ "verdict": "See decisions.md, frame rate frozen for held-out scoring (2026-12-08). Not a deployment claim.",
+ "temporal_iou_threshold": 0.3,
+ "manifest": {
+  "path": "runs/shards/neg-fps1-manifest.json",
+  "sha256": "876b576ee66621a78b788c69bb3e1310e6a58c1932d58a5782f1d573e45a8571",
+  "clips": [
+   "meva-g299-2018-03-09-10-15-00-s00",
+   "meva-g299-2018-03-09-10-15-00-s01",
+   "meva-g299-2018-03-09-10-15-00-s02",
+   "meva-g299-2018-03-09-10-15-00-s03",
+   "meva-g299-2018-03-11-17-25-00-s00",
+   "meva-g299-2018-03-11-17-25-00-s01",
+   "meva-g299-2018-03-11-17-25-00-s02",
+   "meva-g299-2018-03-11-17-25-00-s03",
+   "meva-g301-2018-03-07-16-50-07-s01",
+   "meva-g326-2018-03-07-11-05-00-s00",
+   "meva-g326-2018-03-07-11-05-00-s01",
+   "meva-g326-2018-03-07-11-05-00-s02",
+   "meva-g326-2018-03-07-11-05-00-s03",
+   "meva-g329-2018-03-07-11-10-01-s00",
+   "meva-g329-2018-03-07-11-10-01-s01",
+   "meva-g329-2018-03-07-11-10-01-s02",
+   "meva-g329-2018-03-07-11-10-01-s03",
+   "meva-g330-2018-03-11-16-35-00-s00",
+   "meva-g330-2018-03-11-16-35-00-s01",
+   "meva-g330-2018-03-11-16-35-00-s02",
+   "meva-g330-2018-03-11-16-35-00-s03",
+   "meva-g336-2018-03-15-15-10-00-s01",
+   "meva-g336-2018-03-15-15-10-00-s03",
+   "meva-g340-2018-03-07-17-30-00-s01",
+   "meva-g340-2018-03-07-17-30-00-s02",
+   "meva-g340-2018-03-07-17-30-00-s03",
+   "meva-g419-2018-03-09-10-40-00-s00",
+   "meva-g419-2018-03-09-10-40-00-s01",
+   "meva-g419-2018-03-09-10-40-00-s02",
+   "meva-g419-2018-03-09-10-40-00-s03",
+   "meva-g419-2018-03-11-17-10-01-s00",
+   "meva-g419-2018-03-11-17-10-01-s01",
+   "meva-g419-2018-03-11-17-10-01-s02",
+   "meva-g419-2018-03-11-17-10-01-s03",
+   "meva-g420-2018-03-12-11-05-00-s00",
+   "meva-g420-2018-03-12-11-05-00-s01",
+   "meva-g420-2018-03-12-11-05-00-s02",
+   "meva-g420-2018-03-12-11-05-00-s03",
+   "meva-g423-2018-03-11-11-50-00-s03",
+   "meva-g423-2018-03-13-16-30-00-s00",
+   "meva-g423-2018-03-13-16-30-00-s01",
+   "meva-g424-2018-03-07-17-20-06-s00",
+   "meva-g424-2018-03-07-17-20-06-s01",
+   "meva-g424-2018-03-07-17-20-06-s03",
+   "meva-g424-2018-03-07-17-25-06-s00",
+   "meva-g424-2018-03-07-17-25-06-s01",
+   "meva-g424-2018-03-07-17-25-06-s02",
+   "meva-g424-2018-03-07-17-25-06-s03",
+   "meva-g505-2018-03-07-17-30-01-s00",
+   "meva-g505-2018-03-07-17-30-01-s01",
+   "meva-g505-2018-03-07-17-30-01-s02",
+   "meva-g505-2018-03-07-17-30-01-s03",
+   "meva-g505-2018-03-15-15-45-00-s00",
+   "meva-g505-2018-03-15-15-45-00-s01",
+   "meva-g505-2018-03-15-15-45-00-s02",
+   "meva-g508-2018-03-07-17-20-00-s00",
+   "meva-g508-2018-03-07-17-20-00-s01",
+   "meva-g508-2018-03-07-17-30-00-s00",
+   "meva-g508-2018-03-07-17-30-00-s01",
+   "meva-g508-2018-03-07-17-30-00-s02",
+   "meva-g508-2018-03-07-17-30-00-s03",
+   "meva-g638-2018-03-13-15-50-00-s00",
+   "meva-g638-2018-03-13-15-50-00-s01",
+   "meva-g638-2018-03-13-15-50-00-s02",
+   "meva-g639-2018-03-12-10-05-01-s00",
+   "meva-g639-2018-03-12-10-05-01-s02",
+   "meva-g639-2018-03-12-10-05-01-s03"
+  ],
+  "labeled_events": 0
+ },
+ "provenance": {
+  "git_head": "53972db1249c958dd7bbccec4d5a57b8badca581",
+  "git_dirty": true,
+  "source_sha256": {
+   "behavior/__init__.py": "bb6e661823268d84db4482aae6cbcc812e16c800a0073c171b537ea93ca20e90",
+   "behavior/analyzer.py": "8a61ee5f83931f7f6134405b6b2152396994611be319b002b08596d55397286f",
+   "behavior/worker.py": "e684dc5126a3b090fc246d33ab4af6175db1ea3f352cfacdb9ba3f7cb8a21f3b",
+   "behavior/views.py": "f5cc051e94d3d60d10c0a25ca09074b08e8a22bb828315d1488f238e65a4ca47",
+   "evaluation/metrics.py": "effee6f05db66a46619efa92bddc6d6fe27c59810e9ef7c7552c8dfd0a72de8e"
+  },
+  "gpu": null,
+  "models": null,
+  "camera_accessed": false
+ },
+ "offline_sweeps": {
+  "merge-gap": {
+   "manifest": "runs/shards/neg-fps1-manifest.json",
+   "predictions": "runs/shards/neg-fps1-merged/predictions.json",
+   "gate": null,
+   "temporal_iou_threshold": 0.3,
+   "note": "Offline re-merge of recorded events; no inference was run.",
+   "rows": [
+    {
+     "gap_s": 0.0,
+     "candidates": 10,
+     "action_aware_true_positive": 0,
+     "action_agnostic_true_positive": 0,
+     "action_agnostic_false_positive": 10,
+     "action_agnostic_precision": 0.0,
+     "action_agnostic_recall": null,
+     "evaluated_clips": [
+      "meva-g299-2018-03-09-10-15-00-s00",
+      "meva-g299-2018-03-09-10-15-00-s01",
+      "meva-g299-2018-03-09-10-15-00-s02",
+      "meva-g299-2018-03-09-10-15-00-s03",
+      "meva-g299-2018-03-11-17-25-00-s00",
+      "meva-g299-2018-03-11-17-25-00-s01",
+      "meva-g299-2018-03-11-17-25-00-s02",
+      "meva-g299-2018-03-11-17-25-00-s03",
+      "meva-g301-2018-03-07-16-50-07-s01",
+      "meva-g326-2018-03-07-11-05-00-s00",
+      "meva-g326-2018-03-07-11-05-00-s01",
+      "meva-g326-2018-03-07-11-05-00-s02",
+      "meva-g326-2018-03-07-11-05-00-s03",
+      "meva-g329-2018-03-07-11-10-01-s00",
+      "meva-g329-2018-03-07-11-10-01-s01",
+      "meva-g329-2018-03-07-11-10-01-s02",
+      "meva-g329-2018-03-07-11-10-01-s03",
+      "meva-g330-2018-03-11-16-35-00-s00",
+      "meva-g330-2018-03-11-16-35-00-s01",
+      "meva-g330-2018-03-11-16-35-00-s02",
+      "meva-g330-2018-03-11-16-35-00-s03",
+      "meva-g336-2018-03-15-15-10-00-s01",
+      "meva-g336-2018-03-15-15-10-00-s03",
+      "meva-g340-2018-03-07-17-30-00-s01",
+      "meva-g340-2018-03-07-17-30-00-s02",
+      "meva-g340-2018-03-07-17-30-00-s03",
+      "meva-g419-2018-03-09-10-40-00-s00",
+      "meva-g419-2018-03-09-10-40-00-s01",
+      "meva-g419-2018-03-09-10-40-00-s02",
+      "meva-g419-2018-03-09-10-40-00-s03",
+      "meva-g419-2018-03-11-17-10-01-s00",
+      "meva-g419-2018-03-11-17-10-01-s01",
+      "meva-g419-2018-03-11-17-10-01-s02",
+      "meva-g419-2018-03-11-17-10-01-s03",
+      "meva-g420-2018-03-12-11-05-00-s00",
+      "meva-g420-2018-03-12-11-05-00-s01",
+      "meva-g420-2018-03-12-11-05-00-s02",
+      "meva-g420-2018-03-12-11-05-00-s03",
+      "meva-g423-2018-03-11-11-50-00-s03",
+      "meva-g423-2018-03-13-16-30-00-s00",
+      "meva-g423-2018-03-13-16-30-00-s01",
+      "meva-g424-2018-03-07-17-20-06-s00",
+      "meva-g424-2018-03-07-17-20-06-s01",
+      "meva-g424-2018-03-07-17-20-06-s03",
+      "meva-g424-2018-03-07-17-25-06-s00",
+      "meva-g424-2018-03-07-17-25-06-s01",
+      "meva-g424-2018-03-07-17-25-06-s02",
+      "meva-g424-2018-03-07-17-25-06-s03",
+      "meva-g505-2018-03-07-17-30-01-s00",
+      "meva-g505-2018-03-07-17-30-01-s01",
+      "meva-g505-2018-03-07-17-30-01-s02",
+      "meva-g505-2018-03-07-17-30-01-s03",
+      "meva-g505-2018-03-15-15-45-00-s00",
+      "meva-g505-2018-03-15-15-45-00-s01",
+      "meva-g505-2018-03-15-15-45-00-s02",
+      "meva-g508-2018-03-07-17-20-00-s00",
+      "meva-g508-2018-03-07-17-20-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s00",
+      "meva-g508-2018-03-07-17-30-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s02",
+      "meva-g508-2018-03-07-17-30-00-s03",
+      "meva-g638-2018-03-13-15-50-00-s00",
+      "meva-g638-2018-03-13-15-50-00-s01",
+      "meva-g638-2018-03-13-15-50-00-s02",
+      "meva-g639-2018-03-12-10-05-01-s00",
+      "meva-g639-2018-03-12-10-05-01-s02",
+      "meva-g639-2018-03-12-10-05-01-s03"
+     ],
+     "failed_predictions": []
+    },
+    {
+     "gap_s": 4.0,
+     "candidates": 9,
+     "action_aware_true_positive": 0,
+     "action_agnostic_true_positive": 0,
+     "action_agnostic_false_positive": 9,
+     "action_agnostic_precision": 0.0,
+     "action_agnostic_recall": null,
+     "evaluated_clips": [
+      "meva-g299-2018-03-09-10-15-00-s00",
+      "meva-g299-2018-03-09-10-15-00-s01",
+      "meva-g299-2018-03-09-10-15-00-s02",
+      "meva-g299-2018-03-09-10-15-00-s03",
+      "meva-g299-2018-03-11-17-25-00-s00",
+      "meva-g299-2018-03-11-17-25-00-s01",
+      "meva-g299-2018-03-11-17-25-00-s02",
+      "meva-g299-2018-03-11-17-25-00-s03",
+      "meva-g301-2018-03-07-16-50-07-s01",
+      "meva-g326-2018-03-07-11-05-00-s00",
+      "meva-g326-2018-03-07-11-05-00-s01",
+      "meva-g326-2018-03-07-11-05-00-s02",
+      "meva-g326-2018-03-07-11-05-00-s03",
+      "meva-g329-2018-03-07-11-10-01-s00",
+      "meva-g329-2018-03-07-11-10-01-s01",
+      "meva-g329-2018-03-07-11-10-01-s02",
+      "meva-g329-2018-03-07-11-10-01-s03",
+      "meva-g330-2018-03-11-16-35-00-s00",
+      "meva-g330-2018-03-11-16-35-00-s01",
+      "meva-g330-2018-03-11-16-35-00-s02",
+      "meva-g330-2018-03-11-16-35-00-s03",
+      "meva-g336-2018-03-15-15-10-00-s01",
+      "meva-g336-2018-03-15-15-10-00-s03",
+      "meva-g340-2018-03-07-17-30-00-s01",
+      "meva-g340-2018-03-07-17-30-00-s02",
+      "meva-g340-2018-03-07-17-30-00-s03",
+      "meva-g419-2018-03-09-10-40-00-s00",
+      "meva-g419-2018-03-09-10-40-00-s01",
+      "meva-g419-2018-03-09-10-40-00-s02",
+      "meva-g419-2018-03-09-10-40-00-s03",
+      "meva-g419-2018-03-11-17-10-01-s00",
+      "meva-g419-2018-03-11-17-10-01-s01",
+      "meva-g419-2018-03-11-17-10-01-s02",
+      "meva-g419-2018-03-11-17-10-01-s03",
+      "meva-g420-2018-03-12-11-05-00-s00",
+      "meva-g420-2018-03-12-11-05-00-s01",
+      "meva-g420-2018-03-12-11-05-00-s02",
+      "meva-g420-2018-03-12-11-05-00-s03",
+      "meva-g423-2018-03-11-11-50-00-s03",
+      "meva-g423-2018-03-13-16-30-00-s00",
+      "meva-g423-2018-03-13-16-30-00-s01",
+      "meva-g424-2018-03-07-17-20-06-s00",
+      "meva-g424-2018-03-07-17-20-06-s01",
+      "meva-g424-2018-03-07-17-20-06-s03",
+      "meva-g424-2018-03-07-17-25-06-s00",
+      "meva-g424-2018-03-07-17-25-06-s01",
+      "meva-g424-2018-03-07-17-25-06-s02",
+      "meva-g424-2018-03-07-17-25-06-s03",
+      "meva-g505-2018-03-07-17-30-01-s00",
+      "meva-g505-2018-03-07-17-30-01-s01",
+      "meva-g505-2018-03-07-17-30-01-s02",
+      "meva-g505-2018-03-07-17-30-01-s03",
+      "meva-g505-2018-03-15-15-45-00-s00",
+      "meva-g505-2018-03-15-15-45-00-s01",
+      "meva-g505-2018-03-15-15-45-00-s02",
+      "meva-g508-2018-03-07-17-20-00-s00",
+      "meva-g508-2018-03-07-17-20-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s00",
+      "meva-g508-2018-03-07-17-30-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s02",
+      "meva-g508-2018-03-07-17-30-00-s03",
+      "meva-g638-2018-03-13-15-50-00-s00",
+      "meva-g638-2018-03-13-15-50-00-s01",
+      "meva-g638-2018-03-13-15-50-00-s02",
+      "meva-g639-2018-03-12-10-05-01-s00",
+      "meva-g639-2018-03-12-10-05-01-s02",
+      "meva-g639-2018-03-12-10-05-01-s03"
+     ],
+     "failed_predictions": []
+    }
+   ]
+  }
+ },
+ "runs": {
+  "baseline-r2-fps1": {
+   "predictions_path": "runs/shards/neg-fps1-merged/predictions.json",
+   "run": {
+    "started_at": "2026-12-09T05:54:52Z",
+    "manifest": "runs/neg-fps1.json",
+    "base_url": "http://127.0.0.1:33283",
+    "model": "qwen3-vl:8b-instruct",
+    "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+   },
+   "operating_point": {
+    "model": "qwen3-vl:8b-instruct",
+    "config_version": "temporal-v3-bounded-r2-fps1-evidence2",
+    "event_policy": "not recorded",
+    "track_sampling": "not recorded",
+    "frame_width": "not recorded",
+    "vlm_json_fallback": "not recorded",
+    "merge_gap_s": "not recorded",
+    "focus_view": "not recorded",
+    "matching": {
+     "temporal_iou_threshold": 0.3,
+     "ignore_action": false
+    },
+    "strict": {
+     "true_positive": 0,
+     "false_positive": 10,
+     "false_negative": 0,
+     "precision": 0.0,
+     "recall": null
+    }
+   },
+   "clips": {
+    "meva-g299-2018-03-09-10-15-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 68.267,
+     "error": null
+    },
+    "meva-g299-2018-03-09-10-15-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.261,
+     "error": null
+    },
+    "meva-g299-2018-03-09-10-15-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.27,
+     "error": null
+    },
+    "meva-g299-2018-03-09-10-15-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 80.265,
+     "error": null
+    },
+    "meva-g299-2018-03-11-17-25-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 84.25,
+     "error": null
+    },
+    "meva-g299-2018-03-11-17-25-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 80.271,
+     "error": null
+    },
+    "meva-g299-2018-03-11-17-25-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.265,
+     "error": null
+    },
+    "meva-g299-2018-03-11-17-25-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.253,
+     "error": null
+    },
+    "meva-g301-2018-03-07-16-50-07-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 58.236,
+     "error": null
+    },
+    "meva-g326-2018-03-07-11-05-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.247,
+     "error": null
+    },
+    "meva-g326-2018-03-07-11-05-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.246,
+     "error": null
+    },
+    "meva-g326-2018-03-07-11-05-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.241,
+     "error": null
+    },
+    "meva-g326-2018-03-07-11-05-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.258,
+     "error": null
+    },
+    "meva-g329-2018-03-07-11-10-01-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 52.227,
+     "error": null
+    },
+    "meva-g329-2018-03-07-11-10-01-s01": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 82.269,
+     "error": null
+    },
+    "meva-g329-2018-03-07-11-10-01-s02": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 72.235,
+     "error": null
+    },
+    "meva-g329-2018-03-07-11-10-01-s03": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 70.254,
+     "error": null
+    },
+    "meva-g330-2018-03-11-16-35-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 66.261,
+     "error": null
+    },
+    "meva-g330-2018-03-11-16-35-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.264,
+     "error": null
+    },
+    "meva-g330-2018-03-11-16-35-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.273,
+     "error": null
+    },
+    "meva-g330-2018-03-11-16-35-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 76.264,
+     "error": null
+    },
+    "meva-g336-2018-03-15-15-10-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 66.283,
+     "error": null
+    },
+    "meva-g336-2018-03-15-15-10-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 58.278,
+     "error": null
+    },
+    "meva-g340-2018-03-07-17-30-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 62.274,
+     "error": null
+    },
+    "meva-g340-2018-03-07-17-30-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 72.297,
+     "error": null
+    },
+    "meva-g340-2018-03-07-17-30-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.303,
+     "error": null
+    },
+    "meva-g419-2018-03-09-10-40-00-s00": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 72.246,
+     "error": null
+    },
+    "meva-g419-2018-03-09-10-40-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 70.235,
+     "error": null
+    },
+    "meva-g419-2018-03-09-10-40-00-s02": {
+     "status": "done",
+     "candidate_count": 2,
+     "elapsed_s": 76.219,
+     "error": null
+    },
+    "meva-g419-2018-03-09-10-40-00-s03": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 78.225,
+     "error": null
+    },
+    "meva-g419-2018-03-11-17-10-01-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 56.201,
+     "error": null
+    },
+    "meva-g419-2018-03-11-17-10-01-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 56.203,
+     "error": null
+    },
+    "meva-g419-2018-03-11-17-10-01-s02": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 78.225,
+     "error": null
+    },
+    "meva-g419-2018-03-11-17-10-01-s03": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 80.226,
+     "error": null
+    },
+    "meva-g420-2018-03-12-11-05-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 86.243,
+     "error": null
+    },
+    "meva-g420-2018-03-12-11-05-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 86.233,
+     "error": null
+    },
+    "meva-g420-2018-03-12-11-05-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 84.222,
+     "error": null
+    },
+    "meva-g420-2018-03-12-11-05-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.222,
+     "error": null
+    },
+    "meva-g423-2018-03-11-11-50-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 72.222,
+     "error": null
+    },
+    "meva-g423-2018-03-13-16-30-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 66.206,
+     "error": null
+    },
+    "meva-g423-2018-03-13-16-30-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.223,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-20-06-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 52.242,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-20-06-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 56.273,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-20-06-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 68.238,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-25-06-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 66.259,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-25-06-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 68.262,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-25-06-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 74.262,
+     "error": null
+    },
+    "meva-g424-2018-03-07-17-25-06-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 62.268,
+     "error": null
+    },
+    "meva-g505-2018-03-07-17-30-01-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 66.241,
+     "error": null
+    },
+    "meva-g505-2018-03-07-17-30-01-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 80.251,
+     "error": null
+    },
+    "meva-g639-2018-03-12-10-05-01-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 196.506,
+     "error": null
+    },
+    "meva-g639-2018-03-12-10-05-01-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 202.355,
+     "error": null
+    },
+    "meva-g639-2018-03-12-10-05-01-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 178.344,
+     "error": null
+    },
+    "meva-g638-2018-03-13-15-50-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 206.376,
+     "error": null
+    },
+    "meva-g638-2018-03-13-15-50-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 208.374,
+     "error": null
+    },
+    "meva-g638-2018-03-13-15-50-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 178.329,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-30-00-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 226.349,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-30-00-s02": {
+     "status": "done",
+     "candidate_count": 1,
+     "elapsed_s": 204.376,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-30-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 322.468,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-30-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 196.337,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-20-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 188.338,
+     "error": null
+    },
+    "meva-g508-2018-03-07-17-20-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 244.365,
+     "error": null
+    },
+    "meva-g505-2018-03-15-15-45-00-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 234.37,
+     "error": null
+    },
+    "meva-g505-2018-03-15-15-45-00-s01": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 208.329,
+     "error": null
+    },
+    "meva-g505-2018-03-15-15-45-00-s00": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 198.325,
+     "error": null
+    },
+    "meva-g505-2018-03-07-17-30-01-s03": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 272.397,
+     "error": null
+    },
+    "meva-g505-2018-03-07-17-30-01-s02": {
+     "status": "done",
+     "candidate_count": 0,
+     "elapsed_s": 230.384,
+     "error": null
+    }
+   },
+   "metrics": {
+    "action_aware": {
+     "run": {
+      "started_at": "2026-12-09T05:54:52Z",
+      "manifest": "runs/neg-fps1.json",
+      "base_url": "http://127.0.0.1:33283",
+      "model": "qwen3-vl:8b-instruct",
+      "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+     },
+     "by_action": {
+      "climbing": {
+       "true_positive": 0,
+       "false_positive": 10,
+       "false_negative": 0
+      }
+     },
+     "matching_mode": "action_aware_temporal",
+     "temporal_iou_threshold": 0.3,
+     "true_positive": 0,
+     "false_positive": 10,
+     "false_negative": 0,
+     "precision": 0.0,
+     "recall": null,
+     "strict": {
+      "true_positive": 0,
+      "false_positive": 10,
+      "false_negative": 0,
+      "precision": 0.0,
+      "recall": null
+     },
+     "precision_wilson_95": [
+      0,
+      0.2775401687666166
+     ],
+     "recall_wilson_95": null,
+     "false_alerts_per_video_hour": 17.91044776119403,
+     "ordinary_false_alerts": 10,
+     "ordinary_false_alerts_per_video_hour": 17.91044776119403,
+     "ordinary_reviewed_successful_clips": 67,
+     "ordinary_reviewed_successful_seconds": 2010.0,
+     "mean_start_error_s": null,
+     "mean_end_error_s": null,
+     "evaluated_seconds": 2010.0,
+     "evaluated_clips": [
+      "meva-g299-2018-03-09-10-15-00-s00",
+      "meva-g299-2018-03-09-10-15-00-s01",
+      "meva-g299-2018-03-09-10-15-00-s02",
+      "meva-g299-2018-03-09-10-15-00-s03",
+      "meva-g299-2018-03-11-17-25-00-s00",
+      "meva-g299-2018-03-11-17-25-00-s01",
+      "meva-g299-2018-03-11-17-25-00-s02",
+      "meva-g299-2018-03-11-17-25-00-s03",
+      "meva-g301-2018-03-07-16-50-07-s01",
+      "meva-g326-2018-03-07-11-05-00-s00",
+      "meva-g326-2018-03-07-11-05-00-s01",
+      "meva-g326-2018-03-07-11-05-00-s02",
+      "meva-g326-2018-03-07-11-05-00-s03",
+      "meva-g329-2018-03-07-11-10-01-s00",
+      "meva-g329-2018-03-07-11-10-01-s01",
+      "meva-g329-2018-03-07-11-10-01-s02",
+      "meva-g329-2018-03-07-11-10-01-s03",
+      "meva-g330-2018-03-11-16-35-00-s00",
+      "meva-g330-2018-03-11-16-35-00-s01",
+      "meva-g330-2018-03-11-16-35-00-s02",
+      "meva-g330-2018-03-11-16-35-00-s03",
+      "meva-g336-2018-03-15-15-10-00-s01",
+      "meva-g336-2018-03-15-15-10-00-s03",
+      "meva-g340-2018-03-07-17-30-00-s01",
+      "meva-g340-2018-03-07-17-30-00-s02",
+      "meva-g340-2018-03-07-17-30-00-s03",
+      "meva-g419-2018-03-09-10-40-00-s00",
+      "meva-g419-2018-03-09-10-40-00-s01",
+      "meva-g419-2018-03-09-10-40-00-s02",
+      "meva-g419-2018-03-09-10-40-00-s03",
+      "meva-g419-2018-03-11-17-10-01-s00",
+      "meva-g419-2018-03-11-17-10-01-s01",
+      "meva-g419-2018-03-11-17-10-01-s02",
+      "meva-g419-2018-03-11-17-10-01-s03",
+      "meva-g420-2018-03-12-11-05-00-s00",
+      "meva-g420-2018-03-12-11-05-00-s01",
+      "meva-g420-2018-03-12-11-05-00-s02",
+      "meva-g420-2018-03-12-11-05-00-s03",
+      "meva-g423-2018-03-11-11-50-00-s03",
+      "meva-g423-2018-03-13-16-30-00-s00",
+      "meva-g423-2018-03-13-16-30-00-s01",
+      "meva-g424-2018-03-07-17-20-06-s00",
+      "meva-g424-2018-03-07-17-20-06-s01",
+      "meva-g424-2018-03-07-17-20-06-s03",
+      "meva-g424-2018-03-07-17-25-06-s00",
+      "meva-g424-2018-03-07-17-25-06-s01",
+      "meva-g424-2018-03-07-17-25-06-s02",
+      "meva-g424-2018-03-07-17-25-06-s03",
+      "meva-g505-2018-03-07-17-30-01-s00",
+      "meva-g505-2018-03-07-17-30-01-s01",
+      "meva-g505-2018-03-07-17-30-01-s02",
+      "meva-g505-2018-03-07-17-30-01-s03",
+      "meva-g505-2018-03-15-15-45-00-s00",
+      "meva-g505-2018-03-15-15-45-00-s01",
+      "meva-g505-2018-03-15-15-45-00-s02",
+      "meva-g508-2018-03-07-17-20-00-s00",
+      "meva-g508-2018-03-07-17-20-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s00",
+      "meva-g508-2018-03-07-17-30-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s02",
+      "meva-g508-2018-03-07-17-30-00-s03",
+      "meva-g638-2018-03-13-15-50-00-s00",
+      "meva-g638-2018-03-13-15-50-00-s01",
+      "meva-g638-2018-03-13-15-50-00-s02",
+      "meva-g639-2018-03-12-10-05-01-s00",
+      "meva-g639-2018-03-12-10-05-01-s02",
+      "meva-g639-2018-03-12-10-05-01-s03"
+     ],
+     "unreviewed_clips": [],
+     "missing_predictions": [],
+     "failed_predictions": [],
+     "clip_outcomes": [
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g301-2018-03-07-16-50-07-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g336-2018-03-15-15-10-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g336-2018-03-15-15-10-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-11-11-50-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-13-16-30-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-13-16-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-20-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-20-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      }
+     ],
+     "coverage": {
+      "reviewed_successful": {
+       "clips": 67,
+       "seconds": 2010.0
+      },
+      "failed": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "missing": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "unreviewed": {
+       "clips": 0,
+       "seconds": 0.0
+      }
+     },
+     "complete": true,
+     "note": "Conditional on successfully analyzed, reviewed clips. Failures are not safe negatives. Wilson intervals treat events as independent; correlated camera/session data needs grouped analysis.",
+     "processing": {
+      "clips_with_elapsed_s": 67,
+      "elapsed_s_total": 7282.781,
+      "elapsed_s_mean": 108.69822388059701
+     }
+    },
+    "action_agnostic": {
+     "run": {
+      "started_at": "2026-12-09T05:54:52Z",
+      "manifest": "runs/neg-fps1.json",
+      "base_url": "http://127.0.0.1:33283",
+      "model": "qwen3-vl:8b-instruct",
+      "config_version": "temporal-v3-bounded-r2-fps1-evidence2"
+     },
+     "by_action": {},
+     "matching_mode": "action_agnostic_temporal",
+     "temporal_iou_threshold": 0.3,
+     "true_positive": 0,
+     "false_positive": 10,
+     "false_negative": 0,
+     "precision": 0.0,
+     "recall": null,
+     "strict": {
+      "true_positive": 0,
+      "false_positive": 10,
+      "false_negative": 0,
+      "precision": 0.0,
+      "recall": null
+     },
+     "precision_wilson_95": [
+      0,
+      0.2775401687666166
+     ],
+     "recall_wilson_95": null,
+     "false_alerts_per_video_hour": 17.91044776119403,
+     "ordinary_false_alerts": 10,
+     "ordinary_false_alerts_per_video_hour": 17.91044776119403,
+     "ordinary_reviewed_successful_clips": 67,
+     "ordinary_reviewed_successful_seconds": 2010.0,
+     "mean_start_error_s": null,
+     "mean_end_error_s": null,
+     "evaluated_seconds": 2010.0,
+     "evaluated_clips": [
+      "meva-g299-2018-03-09-10-15-00-s00",
+      "meva-g299-2018-03-09-10-15-00-s01",
+      "meva-g299-2018-03-09-10-15-00-s02",
+      "meva-g299-2018-03-09-10-15-00-s03",
+      "meva-g299-2018-03-11-17-25-00-s00",
+      "meva-g299-2018-03-11-17-25-00-s01",
+      "meva-g299-2018-03-11-17-25-00-s02",
+      "meva-g299-2018-03-11-17-25-00-s03",
+      "meva-g301-2018-03-07-16-50-07-s01",
+      "meva-g326-2018-03-07-11-05-00-s00",
+      "meva-g326-2018-03-07-11-05-00-s01",
+      "meva-g326-2018-03-07-11-05-00-s02",
+      "meva-g326-2018-03-07-11-05-00-s03",
+      "meva-g329-2018-03-07-11-10-01-s00",
+      "meva-g329-2018-03-07-11-10-01-s01",
+      "meva-g329-2018-03-07-11-10-01-s02",
+      "meva-g329-2018-03-07-11-10-01-s03",
+      "meva-g330-2018-03-11-16-35-00-s00",
+      "meva-g330-2018-03-11-16-35-00-s01",
+      "meva-g330-2018-03-11-16-35-00-s02",
+      "meva-g330-2018-03-11-16-35-00-s03",
+      "meva-g336-2018-03-15-15-10-00-s01",
+      "meva-g336-2018-03-15-15-10-00-s03",
+      "meva-g340-2018-03-07-17-30-00-s01",
+      "meva-g340-2018-03-07-17-30-00-s02",
+      "meva-g340-2018-03-07-17-30-00-s03",
+      "meva-g419-2018-03-09-10-40-00-s00",
+      "meva-g419-2018-03-09-10-40-00-s01",
+      "meva-g419-2018-03-09-10-40-00-s02",
+      "meva-g419-2018-03-09-10-40-00-s03",
+      "meva-g419-2018-03-11-17-10-01-s00",
+      "meva-g419-2018-03-11-17-10-01-s01",
+      "meva-g419-2018-03-11-17-10-01-s02",
+      "meva-g419-2018-03-11-17-10-01-s03",
+      "meva-g420-2018-03-12-11-05-00-s00",
+      "meva-g420-2018-03-12-11-05-00-s01",
+      "meva-g420-2018-03-12-11-05-00-s02",
+      "meva-g420-2018-03-12-11-05-00-s03",
+      "meva-g423-2018-03-11-11-50-00-s03",
+      "meva-g423-2018-03-13-16-30-00-s00",
+      "meva-g423-2018-03-13-16-30-00-s01",
+      "meva-g424-2018-03-07-17-20-06-s00",
+      "meva-g424-2018-03-07-17-20-06-s01",
+      "meva-g424-2018-03-07-17-20-06-s03",
+      "meva-g424-2018-03-07-17-25-06-s00",
+      "meva-g424-2018-03-07-17-25-06-s01",
+      "meva-g424-2018-03-07-17-25-06-s02",
+      "meva-g424-2018-03-07-17-25-06-s03",
+      "meva-g505-2018-03-07-17-30-01-s00",
+      "meva-g505-2018-03-07-17-30-01-s01",
+      "meva-g505-2018-03-07-17-30-01-s02",
+      "meva-g505-2018-03-07-17-30-01-s03",
+      "meva-g505-2018-03-15-15-45-00-s00",
+      "meva-g505-2018-03-15-15-45-00-s01",
+      "meva-g505-2018-03-15-15-45-00-s02",
+      "meva-g508-2018-03-07-17-20-00-s00",
+      "meva-g508-2018-03-07-17-20-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s00",
+      "meva-g508-2018-03-07-17-30-00-s01",
+      "meva-g508-2018-03-07-17-30-00-s02",
+      "meva-g508-2018-03-07-17-30-00-s03",
+      "meva-g638-2018-03-13-15-50-00-s00",
+      "meva-g638-2018-03-13-15-50-00-s01",
+      "meva-g638-2018-03-13-15-50-00-s02",
+      "meva-g639-2018-03-12-10-05-01-s00",
+      "meva-g639-2018-03-12-10-05-01-s02",
+      "meva-g639-2018-03-12-10-05-01-s03"
+     ],
+     "unreviewed_clips": [],
+     "missing_predictions": [],
+     "failed_predictions": [],
+     "clip_outcomes": [
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-09-10-15-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g299-2018-03-11-17-25-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g301-2018-03-07-16-50-07-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g326-2018-03-07-11-05-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g329-2018-03-07-11-10-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g330-2018-03-11-16-35-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g336-2018-03-15-15-10-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g336-2018-03-15-15-10-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g340-2018-03-07-17-30-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 2,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-09-10-40-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g419-2018-03-11-17-10-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g420-2018-03-12-11-05-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-11-11-50-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-13-16-30-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g423-2018-03-13-16-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-20-06-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g424-2018-03-07-17-25-06-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-07-17-30-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g505-2018-03-15-15-45-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-20-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-20-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 1,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g508-2018-03-07-17-30-00-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s01",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g638-2018-03-13-15-50-00-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s00",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s02",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      },
+      {
+       "id": "meva-g639-2018-03-12-10-05-01-s03",
+       "label_status": "reviewed",
+       "duration_s": 30.0,
+       "status": "reviewed_successful",
+       "true_positive": 0,
+       "false_positive": 0,
+       "false_negative": 0
+      }
+     ],
+     "coverage": {
+      "reviewed_successful": {
+       "clips": 67,
+       "seconds": 2010.0
+      },
+      "failed": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "missing": {
+       "clips": 0,
+       "seconds": 0.0
+      },
+      "unreviewed": {
+       "clips": 0,
+       "seconds": 0.0
+      }
+     },
+     "complete": true,
+     "note": "Conditional on successfully analyzed, reviewed clips. Failures are not safe negatives. Wilson intervals treat events as independent; correlated camera/session data needs grouped analysis.",
+     "processing": {
+      "clips_with_elapsed_s": 67,
+      "elapsed_s_total": 7282.781,
+      "elapsed_s_mean": 108.69822388059701
+     }
+    }
+   }
+  }
+ }
+}

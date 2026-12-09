@@ -91,6 +91,7 @@ Same development splits, model and prompt as above, merge gap 4 s. The 8-frame r
 - `BEHAVIOR_SAMPLE_FPS` now defaults to 1. It met the rule set before scoring (false alerts per hour not worse) and was also better on positives and 1.75x faster on host .7. At gap 0 the 8-frame negatives gave 17.9 per hour (10).
 - All 8-frame false alerts on negatives were "climbing", in 9 of 67 clips.
 - This configuration is now frozen for held-out scoring. One held-out result was seen before freezing: on 2026-12-08 a host status check printed the 8-frame held-out positive score (strict precision 0.50, recall 0.35). The choice above rests only on the development numbers in this table.
+- The fence recognition request (`behavior/fence_recognition.py`) takes its frames from the analyzer's extraction at `SAMPLE_FPS`, so it also sends fewer frames now. That change has no separate evidence.
 - Run artifacts: `runs/shards/neg-fps1-analysis.txt`, `runs/shards/fps-analysis.txt` (gitignored).
 
 ## Identity and cross-camera reversal (2026-12-08)
