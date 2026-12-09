@@ -17,13 +17,13 @@ A 3D view (three.js r170, vendored, MIT) sits beside the top-down map. A toggle 
 
 Zones produce advisory "restricted zone entry" and "dwell" candidates. They use `BEHAVIOR_ZONE_MIN_POINTS` (default 3) and `BEHAVIOR_ZONE_DWELL_S` (default 30). A zone event is a candidate for review, not a finding.
 
-Tracks come from `uv run python -m evaluation.site_tracks --slot 2018-03-11.16-20-00`. It needs `BEHAVIOR_YOLO_MODEL=person-detect/yolo26s.pt`. On Apple MPS the slot gives 33 tracks and 969 points in about 2.5 minutes.
+Tracks come from `uv run python -m evaluation.site_tracks --slot 2018-03-11.16-20-00`. It needs `BEHAVIOR_YOLO_MODEL=person-detect/yolo26s.pt`. Track points are kept only within 80 m of their camera (`BEHAVIOR_SITE_MAP_RANGE_M`, default 80, the same range as the drawn coverage). On Apple MPS the slot gives 33 tracks and 969 points in about 3 minutes (G336 14 tracks, G341 11, G436 8). A 60 m range gave 12 tracks, all G336: every G341 and G436 point lies 60 to 80 m from its camera.
 
 A side panel holds the legend, the camera list, and a facts panel. Each camera in the list is a button that highlights its coverage on the map.
 
 The facts panel states the data source ("Public MEVA replay (Muscatatuck site), not this campus."), the license, the frame, and the covered area.
 
-The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are aligned on the seconds in their filenames. The alignment is checked against the clip table, and a mismatch beyond the stated precision stops `site_tracks` unless `--allow-clock-mismatch` is given. Alignment is about ±1 s, not frame-level. G336 is about 170 m from G341 and G436. At a 60 m range, G336's coverage does not overlap theirs. The covered area is 2,650 m² of 129,860 m² of modelled ground.
+The default slot is `2018-03-11.16-20-00`, with cameras G336, G341, and G436 from MEVA camera set 3-336. Clips in one set are aligned on the seconds in their filenames. The alignment is checked against the clip table, and a mismatch beyond the stated precision stops `site_tracks` unless `--allow-clock-mismatch` is given. Alignment is about ±1 s, not frame-level. G336 is about 170 m from G341 and G436. At an 80 m range, G336's coverage does not overlap theirs. The covered area is 2,650 m² of 129,860 m² of modelled ground.
 
 ## Data and license
 
@@ -42,7 +42,7 @@ The geometry lives in `behavior/site_map.py`.
 1. A 1 m height grid holds the highest surface in each cell, taken from the mesh vertices. 34% of cells are empty.
 2. For each image ray, the code marches over the grid in 0.25 m steps to the first surface hit, then refines that hit.
 3. Wall-mounted cameras start inside their building's column. A hit counts only after the ray first rises above the surface.
-4. Coverage comes from rays through 48 points around the image border. Each ray stops at its first hit or at 60 m. The polygon is the set of ground points those rays reach.
+4. Coverage comes from rays through 48 points around the image border. Each ray stops at its first hit or at 80 m. The polygon is the set of ground points those rays reach.
 
 No depth model is used.
 
@@ -80,7 +80,15 @@ The fetch refuses:
 
 ## Slices 2 and 3
 
-Ground error against MEVA GPS loggers: 2.36 m median and 6.55 m p90, over per-track medians, from 30 of 33 tracks. Each track is matched to the nearest of 88 loggers, and distances are capped at 10 m. Uncapped, the figures are 2.45 m and 6.95 m. Still understated: the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
+Ground error against MEVA GPS loggers: 2.36 m median and 6.55 m p90, over per-track medians, from 30 of 33 tracks. Each track is matched to the nearest of 88 loggers, and distances are capped at 10 m.
+
+| Camera | Tracks within 10 m | Median | p90 |
+|---|---|---|---|
+| G336 | 11 of 14 | 1.39 m | 6.51 m |
+| G341 | 11 of 11 | 2.75 m | 4.27 m |
+| G436 | 8 of 8 | 2.98 m | 5.48 m |
+
+By camera-to-point distance (per point, matched tracks): under 40 m, 42 points, 6.5 m median; 40 to 60 m, 137 points, 1.35 m; 60 to 80 m, 691 points, 2.91 m median and 5.52 m p90. The under-40 m band is a handful of tracks, so it is not a trend. G341 and G436 see people only at 60 to 80 m, where ground error is larger and each pixel covers more ground, so their points are the least reliable. `ground_error.json` holds these figures. Still understated: the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
 
 The cross-view check had no qualifying pairs in this slot. The stop rule (ship the top-down view only if ground error is above 3 m) was therefore inconclusive. The 3D view was kept.
 
@@ -91,7 +99,7 @@ Cross-camera links are proposed when:
 
 The shipped slot gives 8 handoff links and 0 overlap links.
 
-Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Each one records the SHA-256 of `tracks.json`. After tracks are rebuilt, or a track id disappears, a correction is reported as stale and is not applied. Undo appends to the correction history instead of deleting. `by` is recorded from `Tailscale-User-Login` only when Tailscale access is enabled. Writes take a single-process lock. Links never carry identity.
+Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Each one records the SHA-256 of `tracks.json`. After tracks are rebuilt, or a track id disappears, a correction is reported as stale and is not applied. Undo appends to the correction history instead of deleting. The Track links panel lists active corrections with an Undo button (a split link has no row), and shows how many stale corrections are not applied. `by` is recorded from `Tailscale-User-Login` only when Tailscale access is enabled. Writes take a single-process lock. Links never carry identity.
 
 Appearance similarity has an HSV histogram helper, but nothing uses it yet. `tracks.json` has no boxes to sample from.
 

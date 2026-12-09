@@ -49,6 +49,13 @@ class GeometryTest(unittest.TestCase):
         cam = look_camera((0, 0, 10), (0, 30, 0))
         self.assertIsNone(image_to_ground(cam, cam.width / 2, 0, HeightGrid.flat(0.0), max_range=40))
 
+    def test_ground_hit_beyond_range_is_dropped(self):
+        cam = look_camera((0, 0, 10), (0, 110, 0))
+        grid = HeightGrid.flat(0.0, half=200, cell=1.0)
+        (u, v), = project(cam, np.array([[0, 90, 0]]))[0]
+        self.assertIsNone(image_to_ground(cam, u, v, grid))  # default range is MAX_RANGE_M
+        self.assertIsNotNone(image_to_ground(cam, u, v, grid, max_range=100))
+
     def test_fov_polygon_contains_visible_ground(self):
         cam = look_camera((0, 0, 10), (0, 30, 0))
         grid = HeightGrid.flat(0.0, half=200, cell=1.0)

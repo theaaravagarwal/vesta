@@ -118,30 +118,57 @@ def cross_view_error(tracks: list[dict], match_m: float = 5.0, min_common: int =
                     "person seen by two cameras. Selection excludes large errors, so this understates error."}
 
 
-def gps_error(tracks: list[dict], loggers: dict[str, np.ndarray], max_m: float = 10.0, min_common: int = 3) -> dict:
-    per_track, used = [], 0
+BANDS_M = (0, 40, 60, 80, math.inf)
+
+
+def gps_error(tracks: list[dict], loggers: dict[str, np.ndarray], max_m: float = 10.0, min_common: int = 3,
+              centers: dict[str, np.ndarray] | None = None) -> dict:
+    """Per-track median distance to the nearest logger. With camera centres (x, y), also split by camera and by
+    camera-to-point distance band (per-point errors on tracks that matched within max_m)."""
+    per_track, used, per_cam, band_err = [], 0, {}, [[] for _ in BANDS_M[1:]]
+    cam_total = {}
     for t in tracks:
+        cam_total[t["camera"]] = cam_total.get(t["camera"], 0) + 1
         a = np.array(t["points"])
         best = None
         for name, g in loggers.items():
             d = np.linalg.norm(interp_xy(a[:, 0], g) - a[:, 1:3], axis=1)
-            d = d[~np.isnan(d)]
-            if len(d) >= min_common and (best is None or np.median(d) < best[1]):
-                best = (name, float(np.median(d)))
+            ok_d = d[~np.isnan(d)]
+            if len(ok_d) >= min_common and (best is None or np.median(ok_d) < best[1]):
+                best = (name, float(np.median(ok_d)), d)
         if best:
             used += 1
             per_track.append(best[1])
+            if best[1] <= max_m:
+                per_cam.setdefault(t["camera"], []).append(best[1])
+                if centers and t["camera"] in centers:
+                    r = np.linalg.norm(a[:, 1:3] - centers[t["camera"]], axis=1)
+                    for i, (lo, hi) in enumerate(zip(BANDS_M, BANDS_M[1:])):
+                        band_err[i].extend(best[2][(r >= lo) & (r < hi) & ~np.isnan(best[2])].tolist())
     ok = [d for d in per_track if d <= max_m]
-    return {"tracks_with_logger_overlap": used, "tracks_within_max_m": len(ok), "tracks_total": len(tracks),
-            "max_match_m": max_m, **_stats(ok),
-            "note": "Nearest-neighbour association (understates error); GPS fixes are 10 s apart and linearly "
-                    "interpolated; logger accuracy is not published. Only x,y used (GPX ele may be orthometric)."}
+    out = {"tracks_with_logger_overlap": used, "tracks_within_max_m": len(ok), "tracks_total": len(tracks),
+           "max_match_m": max_m, **_stats(ok),
+           "per_camera": {c: {"tracks_total": cam_total[c], "tracks_within_max_m": len(v), **_stats(v)}
+                          for c, v in sorted(per_cam.items())},
+           "note": "Nearest-neighbour association (understates error); GPS fixes are 10 s apart and linearly "
+                   "interpolated; logger accuracy is not published. Only x,y used (GPX ele may be orthometric)."}
+    if centers:
+        out["by_distance_band_m"] = {f"{lo}-{hi}" if hi != math.inf else f">={lo}": {"points": len(v), **_stats(v)}
+                                     for (lo, hi), v in zip(zip(BANDS_M, BANDS_M[1:]), band_err)}
+        out["band_note"] = "Per-point error (not per-track median) over tracks matched within max_m, by camera-to-point distance."
+    return out
+
+
+def camera_centers(root: Path, slot: str) -> dict[str, np.ndarray]:
+    from behavior.site_map import load_krtd
+    meta = json.loads((root / "slots" / slot / "slot.json").read_text())
+    return {c["camera"]: load_krtd(root / "krtd" / c["krtd"], c["camera"], SIZE).center[:2] for c in meta["cameras"]}
 
 
 def build_tracks(root: Path, slot: str, stride: int, allow_clock_mismatch: bool = False) -> tuple[dict, dict]:
     from behavior.boundary import ground_point
     from behavior.saved_annotations import track_saved_video
-    from behavior.site_map import height_grid, image_to_ground, load_krtd
+    from behavior.site_map import MAX_RANGE_M, height_grid, image_to_ground, load_krtd
     sdir = root / "slots" / slot
     meta = json.loads((sdir / "slot.json").read_text())
     grid = height_grid(root)
@@ -166,7 +193,7 @@ def build_tracks(root: Path, slot: str, stride: int, allow_clock_mismatch: bool 
                 gp = ground_point({"normalized_box": ob["box"]})
                 if gp is None:
                     continue
-                g = image_to_ground(cam, gp[0] * w, gp[1] * h, grid)
+                g = image_to_ground(cam, gp[0] * w, gp[1] * h, grid, MAX_RANGE_M)
                 if g is not None:
                     by_id.setdefault(ob["id"], []).append([round(off + fr["t"], 2), *[round(float(v), 2) for v in g]])
         n = 0
@@ -194,7 +221,7 @@ def main():
     (sdir / "tracks.json").write_text(json.dumps(out, separators=(",", ":")))
     gpx = root / "gps" / f"{a.slot}.gpx"
     err = {"slot": a.slot, "cross_view": cross_view_error(out["tracks"]),
-           "gps": gps_error(out["tracks"], parse_gpx(gpx, a.slot)) if gpx.is_file() else None, "runtime": runtime}
+           "gps": gps_error(out["tracks"], parse_gpx(gpx, a.slot), centers=camera_centers(root, a.slot)) if gpx.is_file() else None, "runtime": runtime}
     (sdir / "ground_error.json").write_text(json.dumps(err, indent=1))
     print(json.dumps(err, indent=1))
 

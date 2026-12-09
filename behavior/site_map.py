@@ -20,6 +20,10 @@ import cv2
 import numpy as np
 
 
+# One range for drawn coverage, track points and links; far ground is the least accurate.
+MAX_RANGE_M = float(os.environ.get("BEHAVIOR_SITE_MAP_RANGE_M", "80"))
+
+
 @dataclass(frozen=True)
 class Camera:
     name: str
@@ -118,7 +122,7 @@ def read_ply_xyz(path: Path) -> np.ndarray:
 
 
 def image_to_ground(cam: Camera, u: float, v: float, grid: HeightGrid,
-                    max_range: float = 80.0, step: float = 0.25) -> np.ndarray | None:
+                    max_range: float = MAX_RANGE_M, step: float = 0.25) -> np.ndarray | None:
     """First surface hit of the ray through pixel (u, v), or None within max_range."""
     c, d = cam.center, ray(cam, u, v)
     horizontal = math.hypot(d[0], d[1]) or 1e-9
@@ -143,7 +147,7 @@ def image_to_ground(cam: Camera, u: float, v: float, grid: HeightGrid,
     return None
 
 
-def fov_polygon(cam: Camera, grid: HeightGrid, max_range: float = 60.0, samples: int = 12) -> list[list[float]]:
+def fov_polygon(cam: Camera, grid: HeightGrid, max_range: float = MAX_RANGE_M, samples: int = 12) -> list[list[float]]:
     """Ground-level coverage outline (x, y): rays along the image border, clipped
     at the first surface hit or max_range. Interior occlusion is not modeled."""
     w, h = cam.width - 1, cam.height - 1
@@ -200,7 +204,7 @@ def ground_near(grid: HeightGrid, x: float, y: float, r: int = 5) -> float:
     return float(np.nanmin(near)) if np.isfinite(near).any() else math.nan
 
 
-def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = 60.0) -> dict:
+def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = MAX_RANGE_M) -> dict:
     record = json.loads((root / "slots" / slot / "slot.json").read_text())
     cameras, mask = [], np.zeros(grid.z.shape[::-1], np.uint8)
     for row in record["cameras"]:

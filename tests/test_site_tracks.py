@@ -56,6 +56,9 @@ class SiteTracksTest(unittest.TestCase):
         loggers = {"L": np.array([[0, 0, 3.0], [9, 9, 3.0]])}
         g = st.gps_error([line("A", 0), line("B", 50)], loggers)
         self.assertEqual((g["tracks_within_max_m"], g["median_m"]), (1, 3.0))
+        g = st.gps_error([line("A", 0)], loggers, centers={"A": np.array([0.0, -30.0])})
+        self.assertEqual(g["per_camera"]["A"]["median_m"], 3.0)
+        self.assertEqual(g["by_distance_band_m"]["0-40"]["points"], 10)  # points at 30 m from the camera
 
 
 if __name__ == "__main__":
