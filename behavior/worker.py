@@ -275,15 +275,15 @@ class BehaviorWorker:
                     )
             except Exception:
                 self.store.run(
-                    "UPDATE analysis_windows SET status='error' WHERE job_id=? AND window_index=?",
-                    (j["id"], n),
+                    "UPDATE analysis_windows SET status='error',attempts=? WHERE job_id=? AND window_index=?",
+                    (json.dumps(getattr(self.analyzer, "last_attempts", [])), j["id"], n),
                 )
                 raise
             if not isinstance(observations, list):
                 raise RuntimeError("model returned malformed event output")
             self.store.run(
-                "UPDATE analysis_windows SET candidate_count=? WHERE job_id=? AND window_index=?",
-                (len(observations), j["id"], n),
+                "UPDATE analysis_windows SET candidate_count=?,attempts=? WHERE job_id=? AND window_index=?",
+                (len(observations), json.dumps(getattr(self.analyzer, "last_attempts", [])), j["id"], n),
             )
             for x in observations:
                 if not isinstance(x, dict):

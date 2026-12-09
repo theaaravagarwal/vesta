@@ -37,4 +37,9 @@ for name in ("score.json", "score-any-action.json"):
     d = json.load(open(f"{out}/{name}"))
     print(name, {k: d.get(k) for k in ("true_positive", "false_positive", "false_negative", "precision", "recall", "failed_predictions")})
 EOF
+mkdir -p "$OUT/candidates"
+for V in $(sqlite3 "$RT/behavior.sqlite3" "SELECT id FROM videos" 2>/dev/null); do
+  "$PY" -m evaluation.export_candidates "$V" --db "$RT/behavior.sqlite3" --output "$OUT/candidates/$V.json" >/dev/null || true
+done
+curl -s --max-time 5 "${OLLAMA_URL:-http://127.0.0.1:11434}/api/ps" > "$OUT/ollama-ps.json" || true
 echo DONE > "$OUT/status"

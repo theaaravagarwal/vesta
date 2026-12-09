@@ -98,7 +98,7 @@ class Store(BoundaryStore):
             columns = {
                 row[1] for row in c.execute("PRAGMA table_info(analysis_windows)")
             }
-            for column in ("model", "config_version"):
+            for column in ("model", "config_version", "attempts"):
                 if column not in columns:
                     c.execute(f"ALTER TABLE analysis_windows ADD COLUMN {column} TEXT")
             camera_columns = {row[1] for row in c.execute("PRAGMA table_info(boundary_cameras)")}

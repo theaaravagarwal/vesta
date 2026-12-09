@@ -45,6 +45,15 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(out[0]["action"], "climbing")
             self.assertEqual([x["outcome"] for x in a.last_attempts][1], "ok")
 
+    def test_usage_and_finish_reason_are_recorded_on_attempts(self):
+        r = Resp(json.dumps(VALID))
+        r.body = json.dumps({"model": "m", "usage": {"prompt_tokens": 7, "completion_tokens": 3, "x": 1},
+                             "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(VALID)}}]}).encode()
+        a, _, _ = self.run_infer([r])
+        rec = a.last_attempts[0]
+        self.assertEqual((rec["prompt_tokens"], rec["completion_tokens"], rec["finish_reason"]), (7, 3, "stop"))
+        self.assertNotIn("x", rec)
+
     def test_reasoning_effort_is_sent_only_when_configured(self):
         bodies = []
         def capture(req, timeout=None):

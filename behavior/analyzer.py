@@ -131,6 +131,8 @@ class TemporalAnalyzer:
             raise _AttemptError(
                 f"event model response failed (attempt={attempt}, model={model}, finish_reason=unknown): empty grammar stack",
                 "grammar_stack")
+        usage = data.get("usage") if isinstance(data, dict) else None
+        self._usage = {k: usage[k] for k in ("prompt_tokens", "completion_tokens") if isinstance(usage, dict) and k in usage}
         try:
             choice = data["choices"][0]
             finish_reason = str(choice.get("finish_reason") or "unknown")
@@ -374,8 +376,10 @@ class TemporalAnalyzer:
             body = payload if mode == "json_schema" else self._json_object_payload(payload, event_schema)
             record = {"attempt": n, "mode": mode, "max_tokens": budget}
             attempts.append(record)
+            self._usage = {}
             try:
                 parsed, finish_reason, model = self._request_events(body, budget, n)
+                record.update(getattr(self, "_usage", {}), finish_reason=finish_reason)
                 if finish_reason == "length":
                     record["outcome"] = "length"
                     _health_note("length", True, retry=n > 1)

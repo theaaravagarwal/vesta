@@ -49,6 +49,19 @@ class CandidateDiagnosticsTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_attempt_outcomes_are_counted_per_job(self):
+        conn = sqlite3.connect(self.db)
+        conn.execute("ALTER TABLE analysis_windows ADD COLUMN attempts TEXT")
+        conn.execute("UPDATE analysis_windows SET attempts=? WHERE job_id='done' AND window_index=1", (json.dumps(
+            [{"outcome": "length"}, {"outcome": "ok"}]),))
+        conn.execute("UPDATE analysis_windows SET attempts=? WHERE job_id='failed' AND window_index=0", (json.dumps(
+            [{"outcome": "empty_content"}, {"outcome": "schema_invalid"}, {"outcome": "http_5xx"}]),))
+        conn.commit()
+        conn.close()
+        by_job = {r["job_id"]: r for r in export(self.db, "v")["job_summaries"]}
+        self.assertEqual(by_job["done"]["attempt_outcomes"], {"ok": 1, "empty": 0, "schema_invalid": 0, "truncated": 1, "error": 0})
+        self.assertEqual(by_job["failed"]["attempt_outcomes"], {"ok": 0, "empty": 1, "schema_invalid": 1, "truncated": 0, "error": 1})
+
     def test_summaries_distinguish_zero_model_output_and_gate_rejection(self):
         result = export(self.db, "v")
         by_job = {row["job_id"]: row for row in result["job_summaries"]}

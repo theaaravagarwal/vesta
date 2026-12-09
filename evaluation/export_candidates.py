@@ -32,6 +32,7 @@ def export(db: Path, video_id: str) -> dict:
         if windows_available:
             window_columns = {row[1] for row in conn.execute("PRAGMA table_info(analysis_windows)")}
             optional = ",model,config_version" if {"model", "config_version"} <= window_columns else ""
+            optional += ",attempts" if "attempts" in window_columns else ""
             windows = [dict(row) for row in conn.execute(
                 "SELECT job_id,window_index,start_s,end_s,frame_count,status,candidate_count" + optional +
                 " FROM analysis_windows WHERE video_id=? ORDER BY job_id,window_index", (video_id,)
@@ -76,8 +77,15 @@ def export(db: Path, video_id: str) -> dict:
         actions = Counter(row["action"] for row in job_candidates if row["action"] is not None)
         accepted = sum(row["decision"] == "accepted" for row in job_candidates)
         rejected = sum(row["decision"] == "rejected" for row in job_candidates)
+        outcomes = Counter()
+        for row in job_windows:
+            for a in json.loads(row.get("attempts") or "[]"):
+                o = a.get("outcome")
+                outcomes["ok" if o == "ok" else "truncated" if o == "length" else "empty" if o == "empty_content"
+                         else "schema_invalid" if o == "schema_invalid" else "error"] += 1
         summary = {
             "job_id": job_id,
+            "attempt_outcomes": {k: outcomes[k] for k in ("ok", "empty", "schema_invalid", "truncated", "error")},
             "status": jobs.get(job_id, {}).get("status"),
             "error": jobs.get(job_id, {}).get("error"),
             "windows_total": total,
