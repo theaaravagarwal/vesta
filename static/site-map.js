@@ -16,7 +16,7 @@ import * as THREE from 'three';
   const el3 = $('site-map-3d'), seek = $('site-map-seek'), playBtn = $('site-map-play');
   let mode = '2d', t = 0, duration = 0, playing = false, last = 0, view2 = null;
   let drawing = null, naming = false, slot = null;
-  let links = null, corrections = [], linkNote = '', focusedLink = null, pick = [], cross = [0, 0];
+  let links = null, corrections = [], linkNote = '', focusedLink = null, hoverLink = null, pick = [], cross = [0, 0];
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const LABEL = { 'restricted zone entry': '⚠ restricted zone entry · candidate', dwell: '⏱ dwell in restricted zone · candidate' };
   const SHORT = { 'restricted zone entry': 'restricted zone entry', dwell: 'dwell' };
@@ -147,6 +147,7 @@ import * as THREE from 'three';
     }
   }
 
+  // Line style carries the meaning (dashed = auto, solid = reviewer); the text shows only for the focused or hovered link.
   function drawLinks(v) {
     if (!links) return;
     ctx.font = '600 12px ' + color('--font');
@@ -157,11 +158,39 @@ import * as THREE from 'three';
       const man = isManual(l);
       ctx.lineWidth = focusedLink === l.id ? 5 : 3; ctx.strokeStyle = color('--blue'); ctx.setLineDash(man ? [] : [8, 6]);
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
-      const txt = man ? MANUAL_TEXT : AUTO_TEXT, mx = (x0 + x1) / 2 + 4, my = (y0 + y1) / 2 - 4;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'white'; ctx.fillStyle = color('--blue');
-      ctx.strokeText(txt, mx, my); ctx.fillText(txt, mx, my);
+      // Hollow end marker at the later track's start (or the first shared moment when they overlap).
+      ctx.lineWidth = 2; ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(x1, y1, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (focusedLink === l.id || hoverLink === l.id) {
+        const txt = man ? MANUAL_TEXT : AUTO_TEXT, mx = (x0 + x1) / 2 + 4, my = (y0 + y1) / 2 - 4;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'white'; ctx.fillStyle = color('--blue');
+        ctx.strokeText(txt, mx, my); ctx.fillText(txt, mx, my);
+      }
     }
   }
+
+  // Link whose drawn line is within 6 canvas px of the pointer, or null.
+  function linkAt(ev) {
+    if (!links || !data) return null;
+    const r = canvas.getBoundingClientRect(), px = (ev.clientX - r.left) * canvas.width / r.width, py = (ev.clientY - r.top) * canvas.height / r.height;
+    const v = view();
+    let best = null, bd = 6;
+    for (const l of links) {
+      const ends = linkEnds(l);
+      if (!ends) continue;
+      const [x0, y0] = v.px(ends[0][0], ends[0][1]), [x1, y1] = v.px(ends[1][0], ends[1][1]);
+      const dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
+      const k = len2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / len2)) : 0;
+      const d = Math.hypot(px - x0 - k * dx, py - y0 - k * dy);
+      if (d < bd) { bd = d; best = l.id; }
+    }
+    return best;
+  }
+  canvas.addEventListener('pointermove', ev => {
+    if (drawing) return;
+    const id = linkAt(ev);
+    if (id !== hoverLink) { hoverLink = id; redraw(); }
+  });
+  canvas.addEventListener('pointerleave', () => { if (hoverLink) { hoverLink = null; redraw(); } });
 
   function drawTracks(v) {
     const hot = new Map();
@@ -395,7 +424,7 @@ import * as THREE from 'three';
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(45, 1, 1, 3000);
     cam.up.set(0, 0, 1);
-    gl = { renderer, scene, cam, yaw: -Math.PI / 2, pitch: 0.9, dist: 150, target: new THREE.Vector3(), dots: new Map(), dynamic: [] };
+    gl = { renderer, scene, cam, yaw: -Math.PI / 2, pitch: 0.9, dist: 150, target: new THREE.Vector3(), dots: new Map(), linkLabels: new Map(), dynamic: [] };
     let drag = null;
     const el = renderer.domElement;
     el.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
@@ -450,7 +479,7 @@ import * as THREE from 'three';
         ? new THREE.LineBasicMaterial({ color: 0xa33a32 }) : new THREE.LineDashedMaterial({ color: 0x777777, dashSize: 1, gapSize: 1 }));
       line.computeLineDistances(); scene.add(line);
     }
-    gl.dots.clear();
+    gl.dots.clear(); gl.linkLabels.clear();
     for (const tr of data.tracks) {
       const d = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0x222222 }));
       const lb = label('⚠ candidate', 180); lb.visible = false; d.userData.lb = lb; scene.add(d, lb); gl.dots.set(tr.id, d);
@@ -462,8 +491,12 @@ import * as THREE from 'three';
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), man
         ? new THREE.LineBasicMaterial({ color: 0x2b6487 }) : new THREE.LineDashedMaterial({ color: 0x2b6487, dashSize: 1.5, gapSize: 1 }));
       line.computeLineDistances(); scene.add(line);
+      // Flat ring on the ground at the later end: the direction marker, as in 2D.
+      const cap = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 16), new THREE.MeshBasicMaterial({ color: 0x2b6487, side: THREE.DoubleSide }));
+      cap.position.copy(pts[1]); scene.add(cap);
       const lb = label(man ? MANUAL_TEXT : 'auto-linked, unreviewed', 320);
-      lb.position.set((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2, pts[0].z + 9); scene.add(lb);
+      lb.position.set((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2, pts[0].z + 9); lb.visible = false;
+      scene.add(lb); gl.linkLabels.set(l.id, lb);
     }
   }
 
@@ -477,6 +510,7 @@ import * as THREE from 'three';
     cam.position.set(target.x + gl.dist * Math.cos(gl.pitch) * Math.cos(gl.yaw), target.y + gl.dist * Math.cos(gl.pitch) * Math.sin(gl.yaw), target.z + gl.dist * Math.sin(gl.pitch));
     cam.lookAt(target);
     const hot = new Set(activeEvents().map(e => e.track_id));
+    for (const [id, lb] of gl.linkLabels) lb.visible = id === focusedLink;
     for (const tr of data.tracks) {
       const d = gl.dots.get(tr.id), p = at(tr, t);
       d.visible = !!p; d.userData.lb.visible = false;

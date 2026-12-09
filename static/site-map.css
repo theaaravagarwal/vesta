@@ -53,6 +53,8 @@
 .swatch-alert{background:var(--red);color:#fff;font-weight:700;font-size:13px;line-height:16px;text-align:center;border-color:var(--red)}
 .swatch-zone{border:2px solid var(--red);background:var(--red-pale)}
 .swatch-draft{border:2px dotted var(--muted);background:var(--panel)}
+.swatch-link-auto,.swatch-link-manual{height:0;border:0;border-top:3px solid var(--blue);border-radius:0;background:none;margin-top:9px}
+.swatch-link-auto{border-top-style:dashed}
 
 .site-map-links{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;font-size:14px}
 .site-map-links li{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;display:grid;gap:6px}
