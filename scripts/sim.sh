@@ -41,6 +41,7 @@ mkdir -p "$OUT/candidates"
 for V in $("$PY" -c 'import sqlite3,sys;[print(r[0]) for r in sqlite3.connect(sys.argv[1]).execute("SELECT id FROM videos")]' "$RT/behavior.sqlite3" 2>/dev/null); do
   "$PY" -m evaluation.export_candidates "$V" --db "$RT/behavior.sqlite3" --output "$OUT/candidates/$V.json" >/dev/null || true
 done
+"$PY" -m evaluation.attempt_summary "$OUT/candidates" "$OUT/attempt-summary.json" || true
 VLM_URL=${BEHAVIOR_VLM_BASE_URL:-${LLAMACPP_BASE_URL:-http://127.0.0.1:8078}}
 curl -s --max-time 5 "${VLM_URL%/v1}/api/ps" > "$OUT/ollama-ps.json" || true
 echo DONE > "$OUT/status"
