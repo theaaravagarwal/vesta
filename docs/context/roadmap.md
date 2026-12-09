@@ -29,3 +29,4 @@ Expand only after the pilot demonstrates stable operations and acceptable, camer
 ## Notes
 
 - 2026-12-08: Advisory "needs review" notices can now be delivered through ntfy, by user decision (see [decisions](decisions.md)). This is a delivery path for human review. It does not satisfy the phase 2 threshold gate or any later gate, and alert latency and false-alert burden are still unmeasured.
+- 2026-12-09: A multi-camera site map now exists, built on the public MEVA replay rather than this campus. It has map zones that produce advisory candidate events, and automatic cross-camera links that a reviewer can correct. An opt-in face allowlist for adult staff also exists; it is advisory, and its match threshold is unset by default. None of this satisfies a phase gate, and no campus footage has been measured.

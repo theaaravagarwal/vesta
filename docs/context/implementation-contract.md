@@ -20,6 +20,27 @@ The default page is `/review`; `/` redirects there. The original `/legacy` UI wa
 - `POST /api/outbox/test`: sends one test notice synchronously. 200 `{ok: true, status_code}`; 502 `{ok: false, status_code, error}` on a failed delivery; 400 when no channel is configured. Added 2026-12-08.
 - `GET /api/system`: `{storage: {used_percent, free_gb, paused, message}, worker: {alive}, model: string, config_version: string}`. `config_version` names the running event policy and focus-view variant, so a run that produces no events still records what produced it. Since 2026-12-08 it also has `alerts: {channel: "ntfy"|"none", configured, pending, retrying, failed, last_sent_at}`.
 
+### Site map and staff faces (added 2026-12-09)
+
+Writes (POST, PUT, DELETE) must send an `Origin` header matching the server, or `Sec-Fetch-Site: same-origin`. Requests with neither, or with a cross-site value, are rejected.
+
+- `GET /site-map`: site map page.
+- `GET /api/site-map`: available slots and whether the map model is ready.
+- `GET /api/site-map/ground.png`: ground-plane image.
+- `GET /api/site-map/<slot>`: slot payload with tracks, zones and zone events.
+- `GET /api/site-map/zones`: list zones.
+- `PUT /api/site-map/zones/<id>`: create or replace a zone polygon; the zone returns to draft.
+- `POST /api/site-map/zones/<id>/approve`: approve a zone.
+- `DELETE /api/site-map/zones/<id>`: delete a zone.
+- `GET /api/site-map/<slot>/links`: cross-camera links with reviewer corrections applied.
+- `POST /api/site-map/<slot>/links/<link_id>/split`: split an automatic link.
+- `POST /api/site-map/<slot>/links/merge`: merge two tracks given as `{a, b}`.
+- `POST /api/site-map/<slot>/links/<link_id>/undo`: undo a link correction.
+- `GET /staff-faces`: staff face allowlist page.
+- `GET /api/staff-faces`: enrolled people and whether a match threshold is recorded.
+- `POST /api/staff-faces`: enroll a JPEG or PNG photo (multipart `photo`, `name`, `opt_in`).
+- `DELETE /api/staff-faces/<face_id>`: remove an enrolled face.
+
 ## Response objects
 
 Video: `{id, name, created_at, captured_at, timezone, duration_s, status, media_url, frame_url, error}`. Statuses queued/processing/done/error/cancelled/evicted. Timestamps are ISO8601 UTC strings except duration/offset fields.

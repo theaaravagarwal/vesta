@@ -17,7 +17,7 @@ Working notes for the Vesta campus-camera project. These documents separate insp
 
 ## Scope today
 
-The default service is now an uploaded-video temporal behavior review workflow with durable jobs, evidence clips, human corrections, approved scene regions and a notification outbox. The earlier live-camera prototype (RTSP viewing and person-triggered recording) was removed on 2026-09-26. The project has one camera in current use and no real footage available for a measured evaluation. No accuracy or campus-readiness claim is established.
+The default service is now an uploaded-video temporal behavior review workflow with durable jobs, evidence clips, human corrections, approved scene regions and a notification outbox. The earlier live-camera prototype (RTSP viewing and person-triggered recording) was removed on 2026-09-26. The project has one camera in current use and no real footage available for a measured evaluation. No accuracy or campus-readiness claim is established. On 2026-12-09 the app added a multi-camera site map (`/site-map`) built on the public MEVA replay, not this campus, and an opt-in adult-staff face allowlist (`/staff-faces`) with no match threshold set by default.
 
 Frigate is a reference for event review, recording retention, and detection workflows, not an adopted dependency or a commitment to replace this app. See [Frigate Review](https://docs.frigate.video/usage/review/) and [Frigate object detectors](https://docs.frigate.video/configuration/object_detectors/).
 

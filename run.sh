@@ -8,6 +8,11 @@ MODEL="person-detect/yolo26s.pt"
 URL="http://127.0.0.1:${PORT}/site-map"
 # Local development binds loopback only. Production enables Tailscale auth instead.
 export VESTA_DEV_NO_AUTH="${VESTA_DEV_NO_AUTH:-1}"
+# macOS has no CUDA, so run YOLO on MPS and skip the CUDA requirement.
+if [ "$(uname)" = Darwin ]; then
+  export REQUIRE_GPU="${REQUIRE_GPU:-0}"
+  export BEHAVIOR_YOLO_DEVICE="${BEHAVIOR_YOLO_DEVICE:-mps}"
+fi
 
 uv sync --quiet --frozen --extra host
 
@@ -20,9 +25,6 @@ if [ ! -f "$ROOT/slots/$SLOT/tracks.json" ]; then
   if [ ! -f "$MODEL" ]; then
     echo "Skipping tracks: $MODEL is missing. The map works without tracks."
   else
-    if [ "$(uname)" = Darwin ] && [ -z "${BEHAVIOR_YOLO_DEVICE:-}" ]; then
-      export BEHAVIOR_YOLO_DEVICE=mps
-    fi
     echo "Building person tracks for $SLOT (first run only)."
     BEHAVIOR_YOLO_MODEL="$MODEL" uv run --frozen python -m evaluation.site_tracks --slot "$SLOT" --root "$ROOT"
   fi
