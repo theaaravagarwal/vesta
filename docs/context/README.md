@@ -46,3 +46,5 @@ Frigate is a reference for event review, recording retention, and detection work
 - [Public tracking sources](public-tracking-sources.md) — duration, annotation coverage, and access checks
 
 - [Annotated video and fence experiments](annotated-video-and-fences.md): player behavior, approval flow, limits, and evaluation boundaries.
+
+- [Site map (slice 1)](site-map.md) — public MEVA camera positions, ground coverage, and blind spots on a top-down map.
