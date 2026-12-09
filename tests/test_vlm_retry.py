@@ -162,3 +162,5 @@ class SamplingFlagTests(unittest.TestCase):
             self.assertEqual(w.config_version(), base.replace("-evidence2", "-trackeven-evidence2"))
         with patch.object(az, "FRAME_WIDTH", 640):
             self.assertEqual(w.config_version(), base.replace("-evidence2", "-w640-evidence2"))
+        with patch.object(az, "SAMPLE_FPS", 1.0):
+            self.assertEqual(w.config_version(), base.replace("-evidence2", "-fps1-evidence2"))

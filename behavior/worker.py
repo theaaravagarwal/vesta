@@ -41,7 +41,8 @@ def config_version() -> str:
     gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
     return (policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "")
             + (f"-track{_az.TRACK_SAMPLING}" if _az.TRACK_SAMPLING != "first" else "")
-            + (f"-w{_az.FRAME_WIDTH}" if _az.FRAME_WIDTH else "") + "-evidence2")
+            + (f"-w{_az.FRAME_WIDTH}" if _az.FRAME_WIDTH else "")
+            + (f"-fps{_az.SAMPLE_FPS:g}" if _az.SAMPLE_FPS != 2.0 else "") + "-evidence2")
 
 
 CONFIG_VERSION = config_version()
