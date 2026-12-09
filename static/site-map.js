@@ -325,6 +325,7 @@ import * as THREE from 'three';
   // ---- zone drawing (top-down only) ----
   function setDrawing(on) {
     drawing = on ? [] : null; naming = false;
+    if (on) $('site-map-zones-panel').open = true;
     $('site-map-draw').setAttribute('aria-pressed', String(on));
     $('site-map-draw').hidden = on;
     $('site-map-finish').hidden = $('site-map-cancel').hidden = !on;

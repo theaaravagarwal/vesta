@@ -66,3 +66,8 @@
 .site-map-merge select{width:100%;padding:6px 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink)}
 #site-map-cross{font-family:var(--mono);font-size:13px}
 #site-map-canvas:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+.site-map-panel{border-top:1px solid var(--line);padding-top:12px;margin-bottom:16px}
+.site-map-panel>summary{font-size:17px;cursor:pointer;margin-bottom:0}
+.site-map-panel[open]>summary{margin-bottom:10px}
+.site-map-panel>summary:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+.site-map-panel .site-map-tools{margin-bottom:12px}
