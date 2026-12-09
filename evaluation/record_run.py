@@ -93,6 +93,22 @@ def clip_summary(predictions: dict) -> dict:
     }
 
 
+NOT_RECORDED = "not recorded"
+# Run-metadata keys that change output; absent keys are reported, never guessed.
+OPERATING_KEYS = (
+    "model", "config_version", "event_policy", "track_sampling", "frame_width",
+    "vlm_json_fallback", "merge_gap_s", "focus_view",
+)
+
+
+def operating_point(run: dict | None, iou: float, metrics: dict) -> dict:
+    run = run or {}
+    point = {k: run.get(k, NOT_RECORDED) for k in OPERATING_KEYS}
+    point["matching"] = {"temporal_iou_threshold": iou, "ignore_action": False}
+    point["strict"] = metrics["action_aware"].get("strict")
+    return point
+
+
 def build(manifest_path: Path, runs: dict[str, Path], purpose: str, verdict: str | None, iou: float, base_url: str | None, sweeps: dict[str, Path] | None = None) -> dict:
     manifest = json.loads(manifest_path.read_text())
     record = {
@@ -116,14 +132,17 @@ def build(manifest_path: Path, runs: dict[str, Path], purpose: str, verdict: str
     }
     for label, path in runs.items():
         predictions = json.loads(path.read_text())
+        metrics = {
+            "action_aware": score(manifest, predictions, iou),
+            "action_agnostic": score(manifest, predictions, iou, ignore_action=True),
+        }
+        run = predictions.get("run")
         record["runs"][label] = {
             "predictions_path": str(path),
-            "run": predictions.get("run"),
+            "run": run,
+            "operating_point": operating_point(run if isinstance(run, dict) else None, iou, metrics),
             "clips": clip_summary(predictions),
-            "metrics": {
-                "action_aware": score(manifest, predictions, iou),
-                "action_agnostic": score(manifest, predictions, iou, ignore_action=True),
-            },
+            "metrics": metrics,
         }
     return record
 

@@ -297,6 +297,11 @@ class RecordRunTests(unittest.TestCase):
         self.assertEqual(run["metrics"]["action_aware"]["failed_predictions"], ["b"])
         self.assertFalse(run["metrics"]["action_aware"]["complete"])
         self.assertEqual(record["manifest"]["labeled_events"], 1)
+        point = run["operating_point"]
+        self.assertEqual(point["model"], "m")
+        self.assertEqual(point["merge_gap_s"], "not recorded")
+        self.assertEqual(point["matching"]["temporal_iou_threshold"], 0.3)
+        self.assertEqual(point["strict"]["false_negative"], run["metrics"]["action_aware"]["strict"]["false_negative"])
         self.assertIs(record["provenance"]["models"], None)
         self.assertFalse(record["provenance"]["camera_accessed"])
 
