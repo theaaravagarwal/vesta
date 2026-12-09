@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
+import tempfile
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -217,8 +220,69 @@ def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = 60.
     }
 
 
+ZONE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def load_zones(root: Path) -> list[dict]:
+    try:
+        return json.loads((Path(root) / "zones.json").read_text())
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def save_zones(root: Path, zones: list[dict]) -> None:
+    """Atomic write: temp file in the same directory, then replace."""
+    fd, tmp = tempfile.mkstemp(dir=root, prefix=".zones-", suffix=".tmp")
+    with os.fdopen(fd, "w") as f:
+        json.dump(zones, f, indent=1)
+    os.replace(tmp, Path(root) / "zones.json")
+
+
+def check_zone(body, bounds) -> tuple[str, list[list[float]]]:
+    """Return (name, polygon) or raise ValueError with a reviewer-readable reason."""
+    if not isinstance(body, dict):
+        raise ValueError("body must be an object")
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name) > 80:
+        raise ValueError("name must be 1-80 characters")
+    poly = body.get("polygon")
+    if not isinstance(poly, list) or not 3 <= len(poly) <= 64:
+        raise ValueError("polygon needs 3-64 points")
+    x0, y0, x1, y1 = bounds
+    out = []
+    for p in poly:
+        if (not isinstance(p, list) or len(p) != 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in p)
+                or not (x0 <= p[0] <= x1 and y0 <= p[1] <= y1)):
+            raise ValueError("points must be finite [x, y] inside the site bounds")
+        out.append([float(p[0]), float(p[1])])
+    return name.strip(), out
+
+
+def zone_events(tracks: list[dict], zones: list[dict], min_points: int = 3, dwell_s: float = 30.0) -> list[dict]:
+    """Advisory candidates from approved zones only: a run of >= min_points consecutive points inside is an
+    entry; a run lasting longer than dwell_s is also a dwell. Nothing here knows identity, intent or time of day."""
+    events = []
+    for z in zones:
+        if z.get("status") != "approved":
+            continue
+        poly = np.array(z["polygon"], np.float32).reshape(-1, 1, 2)
+        for tr in tracks:
+            run: list[float] = []
+            for pt in [*tr["points"], None]:
+                if pt is not None and cv2.pointPolygonTest(poly, (float(pt[1]), float(pt[2])), False) >= 0:
+                    run.append(pt[0])
+                    continue
+                if len(run) >= min_points:
+                    base = {"track_id": tr["id"], "zone_id": z["id"], "start_t": run[0], "end_t": run[-1]}
+                    events.append({"kind": "restricted zone entry", **base})
+                    if run[-1] - run[0] > dwell_s:
+                        events.append({"kind": "dwell", **base})
+                run = []
+    return sorted(events, key=lambda e: (e["start_t"], e["track_id"]))
+
+
 def register_site_map(app, root: Path):
-    from flask import Blueprint, Response, abort, jsonify, render_template
+    from flask import Blueprint, Response, abort, jsonify, render_template, request
 
     root = Path(root)
     bp = Blueprint("site_map", __name__)
@@ -249,6 +313,51 @@ def register_site_map(app, root: Path):
             abort(404)
         return Response(data, mimetype="image/png", headers={"Cache-Control": "max-age=3600"})
 
+    def bounds() -> list[float]:
+        g = grid()
+        nx, ny = g.z.shape
+        return [g.origin[0], g.origin[1], g.origin[0] + nx * g.cell, g.origin[1] + ny * g.cell]
+
+    def zone_or_404(zid):
+        zones = load_zones(root)
+        zone = next((z for z in zones if z["id"] == zid), None)
+        if zone is None:
+            abort(404)
+        return zones, zone
+
+    @bp.get("/api/site-map/zones")
+    def site_map_zones():
+        return jsonify({"zones": load_zones(root)})
+
+    @bp.put("/api/site-map/zones/<zid>")
+    def site_map_zone_put(zid):
+        if not ZONE_ID_RE.match(zid):
+            abort(404)
+        try:
+            name, poly = check_zone(request.get_json(silent=True), bounds())
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except FileNotFoundError:
+            abort(404)
+        zones = [z for z in load_zones(root) if z["id"] != zid]
+        zone = {"id": zid, "name": name, "kind": "restricted", "polygon": poly, "status": "draft",
+                "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        save_zones(root, zones + [zone])  # editing always returns a zone to draft
+        return jsonify(zone)
+
+    @bp.post("/api/site-map/zones/<zid>/approve")
+    def site_map_zone_approve(zid):
+        zones, zone = zone_or_404(zid)
+        zone.update(status="approved", updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        save_zones(root, zones)
+        return jsonify(zone)
+
+    @bp.delete("/api/site-map/zones/<zid>")
+    def site_map_zone_delete(zid):
+        zones, zone = zone_or_404(zid)
+        save_zones(root, [z for z in zones if z is not zone])
+        return jsonify({"deleted": zid})
+
     @bp.get("/api/site-map/<slot>")
     def site_map_slot(slot):
         if not SLOT_RE.match(slot) or slot not in available():
@@ -258,7 +367,16 @@ def register_site_map(app, root: Path):
                 cache[slot] = slot_payload(root, slot, grid())
         except FileNotFoundError:
             abort(404)
-        return jsonify(cache[slot])
+        out = dict(cache[slot], tracks=[], events=[], zones=load_zones(root))
+        try:
+            doc = json.loads((root / "slots" / slot / "tracks.json").read_text())
+        except (FileNotFoundError, ValueError):
+            doc = None
+        if doc:
+            out.update(tracks=doc.get("tracks", []), track_cameras=doc.get("cameras", {}), clock=doc.get("clock"))
+            out["events"] = zone_events(out["tracks"], out["zones"], int(os.environ.get("BEHAVIOR_ZONE_MIN_POINTS", 3)),
+                                        float(os.environ.get("BEHAVIOR_ZONE_DWELL_S", 30)))
+        return jsonify(out)
 
     app.register_blueprint(bp)
     return bp

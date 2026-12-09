@@ -8,6 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='site-map.css') }}">
+  <script type="importmap">{"imports":{"three":"{{ url_for('static', filename='vendor/three.module.min.js') }}"}}</script>
 </head>
 <body class="site-map-page">
   {% set shell_active = 'site-map' %}{% set shell_main = 'site-map-main' %}
@@ -25,8 +26,28 @@
     <p class="site-map-status" id="site-map-status" role="status" aria-live="polite">Loading…</p>
     <div class="site-map-layout">
       <figure class="site-map-figure">
-        <canvas id="site-map-canvas" width="900" height="900" role="img" aria-labelledby="site-map-caption"></canvas>
-        <figcaption id="site-map-caption">Top-down view, north up. Distances in metres.</figcaption>
+        <div class="site-map-tools" role="toolbar" aria-label="Map tools">
+          <button type="button" id="site-map-view" aria-keyshortcuts="T">3D view</button>
+          <button type="button" id="site-map-draw" aria-pressed="false">Draw zone</button>
+          <button type="button" id="site-map-finish" hidden>Finish</button>
+          <button type="button" id="site-map-cancel" hidden>Cancel</button>
+          <form id="site-map-name-form" hidden>
+            <label>Zone name <input id="site-map-name" maxlength="80" autocomplete="off" required></label>
+            <button type="submit">Save draft zone</button>
+          </form>
+        </div>
+        <div class="site-map-stage">
+          <canvas id="site-map-canvas" width="900" height="900" role="img" aria-labelledby="site-map-caption"></canvas>
+          <div id="site-map-3d" role="img" aria-labelledby="site-map-caption" hidden></div>
+        </div>
+        <figcaption id="site-map-caption">Top-down view, north up. Distances in metres. In zone drawing mode, click the map to add corners.</figcaption>
+        <div class="site-map-replay" role="group" aria-label="Replay">
+          <button type="button" id="site-map-play" aria-keyshortcuts="Space">Play</button>
+          <label class="grow">Time on slot clock <input type="range" id="site-map-seek" min="0" max="0" step="0.1" value="0" disabled></label>
+          <output id="site-map-time" for="site-map-seek">0:00 / 0:00</output>
+          <label>Speed <select id="site-map-speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
+        </div>
+        <p class="site-map-keys">Keys: Space play or pause, Left and Right seek 5 s, T switch 3D and top-down, Enter finish zone, Esc cancel.</p>
       </figure>
       <aside class="site-map-side" aria-label="Map details">
         <h2>Legend</h2>
@@ -34,14 +55,23 @@
           <li><span class="swatch swatch-covered" aria-hidden="true"></span><span>Covered: ground a camera sees, up to <span id="site-map-range">60</span> m</span></li>
           <li><span class="swatch swatch-blind" aria-hidden="true"></span><span>Blind spot: hatched ground no camera sees</span></li>
           <li><span class="swatch swatch-camera" aria-hidden="true"></span><span>Camera position, with its name</span></li>
+          <li><span class="swatch swatch-person" aria-hidden="true"></span><span>Person track: small round dot</span></li>
+          <li><span class="swatch swatch-alert" aria-hidden="true">!</span><span>Candidate event: larger red marker with a warning label</span></li>
+          <li><span class="swatch swatch-zone" aria-hidden="true"></span><span>Restricted zone, approved: solid outline, produces candidates</span></li>
+          <li><span class="swatch swatch-draft" aria-hidden="true"></span><span>Restricted zone, draft: dotted outline, no candidates</span></li>
         </ul>
         <p class="site-map-note">Coverage is ground level only. Buildings clip a camera's outer edge but not shadows inside its view.</p>
+        <h2>Candidate events</h2>
+        <p class="site-map-note">Advisory only. Each is a track inside an approved zone, for a person to check. Select one to jump to its start.</p>
+        <ul class="site-map-events" id="site-map-events"></ul>
+        <h2>Restricted zones</h2>
+        <ul class="site-map-zones" id="site-map-zones"></ul>
         <h2>Cameras</h2>
         <ul class="site-map-cameras" id="site-map-cameras"></ul>
         <dl class="site-map-facts" id="site-map-facts"></dl>
       </aside>
     </div>
   </main>
-  <script src="{{ url_for('static', filename='site-map.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='site-map.js') }}"></script>
 </body>
 </html>
