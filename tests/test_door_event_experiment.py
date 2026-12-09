@@ -95,7 +95,7 @@ class DoorPromptTests(unittest.TestCase):
         self.assertIn("Do not infer identity, intent, guilt, authorization", DOOR_CONTACT_PROMPT)
 
     def test_production_policy_has_no_door_contact_variant(self):
-        self.assertEqual(behavior.config_version(), "temporal-v3-bounded-r2-evidence2")
+        self.assertEqual(behavior.config_version(), "temporal-v3-bounded-r2-gap4-evidence2")
         self.assertEqual(OFFLINE_CONFIG_VERSION, "temporal-v4-door-contact-evidence2")
 
     def test_existing_gate_still_rejects_routine_door_use(self):

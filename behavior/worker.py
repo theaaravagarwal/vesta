@@ -30,7 +30,8 @@ REQUIRE_PERSON = os.environ.get("BEHAVIOR_VLM_REQUIRE_PERSON", "0") == "1"
 # One continuous action is reported once per overlapping window, so the same
 # action resuming within a short gap is one candidate rather than several.  Zero
 # keeps the previous overlap-only behavior.
-MERGE_GAP_S = float(os.getenv("BEHAVIOR_MERGE_GAP_S", "0"))
+# Default 4 s since 2026-12-08: same-action candidates within 4 s merge (see decisions.md, gate and merge sweep).
+MERGE_GAP_S = float(os.getenv("BEHAVIOR_MERGE_GAP_S", "4"))
 if not 0 <= MERGE_GAP_S <= WINDOW_S:
     raise ValueError(f"BEHAVIOR_MERGE_GAP_S must be between 0 and {WINDOW_S}")
 

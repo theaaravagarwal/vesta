@@ -62,3 +62,19 @@ ntfy hardening (recommended for any real deployment):
 - Create one token for Vesta, limited to write-only on its topic, and set it as `VESTA_NTFY_TOKEN`. Give phones a separate read-only user.
 - Set `cache-file` in the ntfy server config so notices survive a server restart.
 - Logs must never contain the token, the topic URL or RTSP credentials. Vesta logs only the ntfy host and a status class, and send errors never include `str(exc)`.
+
+## Event gate and merge decisions (2026-12-08)
+
+Measured on the development splits of `evaluation/manifests/public-positives-v1.json` (33 clips, 43 labeled events) and `evaluation/manifests/meva-hard-negatives-v1.json` (67 clips, 0.56 h of routine activity). Model `qwen3-vl:8b-instruct`, baseline prompt (r2), 16 frames per 8 s window. The runs were split across hosts .7, .1 and .3 and merged with `scripts/merge_shards.py`. The keyword gate was then replayed offline from the recorded candidates. Labels come from Haiku and Sonnet review of contact sheets (see the manifests' `label_source`), and the held-out splits were not scored.
+
+| Config | Exact-action matches (of 43) | Any-action recall | False alerts on positive clips | False alerts per hour, hard negatives |
+|---|---|---|---|---|
+| Gate on, merge gap 0 (old default) | 15 | 0.42 | 29 | 21.5 |
+| Gate on, merge gap 4 s | 17 | 0.44 | 19 | 21.5 |
+| Gate on, merge gap 8 s | 16 | 0.42 | 18 | 21.5 |
+| Gate off, merge gap 0 | 22 | 0.81 | 99 | 112.8 |
+| Gate off, merge gap 8 s | 21 | 0.74 | 58 | 98.5 |
+
+- `BEHAVIOR_MERGE_GAP_S` now defaults to 4. Matches rose from 15 to 17 and duplicate alerts on positive clips fell from 29 to 19, with no change on the hard negatives. This met the rule set before scoring: recall up, false alerts per hour not worse.
+- The keyword gate stays on. Turning it off roughly doubles recall but raises false alerts on routine footage about five times, which fails the same rule. The model often finds the right moment but names the wrong action. Better action wording or a second-pass check is the next thing to try, before loosening the gate.
+- The model still misses more than half of the labeled events, and it raises about 21 false alerts per hour on hard negatives at this operating point. These are development numbers on public footage, not a deployment claim. The held-out splits stay unscored until a configuration is frozen.

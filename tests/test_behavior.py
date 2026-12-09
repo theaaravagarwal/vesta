@@ -559,17 +559,19 @@ class BehaviorTests(unittest.TestCase):
         self.assertIn("empty array when no qualifying action is visible", sent[0])
 
     def test_merge_gap_is_recorded_in_the_config_version(self):
-        self.assertNotIn("gap", config_version())
+        self.assertIn("-gap4-", config_version())
+        with patch.object(behavior.worker, "MERGE_GAP_S", 0.0):
+            self.assertNotIn("gap", config_version())
         with patch.object(behavior.worker, "MERGE_GAP_S", 1.0):
             self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap1-evidence2")
 
     def test_focus_view_is_selectable_without_the_experimental_policy(self):
         self.assertEqual(behavior.EVENT_POLICY, "baseline")
-        self.assertEqual(config_version(), "temporal-v3-bounded-r2-evidence2")
+        self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap4-evidence2")
         with patch.object(behavior.worker, "FOCUS_VIEW", True):
-            self.assertEqual(config_version(), "temporal-v3-bounded-r2-focus-evidence2")
+            self.assertEqual(config_version(), "temporal-v3-bounded-r2-focus-gap4-evidence2")
             reported = self.client.get("/api/system").get_json()
-        self.assertEqual(reported["config_version"], "temporal-v3-bounded-r2-focus-evidence2")
+        self.assertEqual(reported["config_version"], "temporal-v3-bounded-r2-focus-gap4-evidence2")
 
     def test_vehicle_presence_is_not_an_alert_without_forceful_evidence(self):
         event = {
