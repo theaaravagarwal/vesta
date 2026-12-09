@@ -16,7 +16,7 @@ import * as THREE from 'three';
   const el3 = $('site-map-3d'), seek = $('site-map-seek'), playBtn = $('site-map-play');
   let mode = '2d', t = 0, duration = 0, playing = false, last = 0, view2 = null;
   let drawing = null, naming = false, slot = null;
-  let links = null, corrections = [], linkNote = '', focusedLink = null, hoverLink = null, pick = [], cross = [0, 0];
+  let links = null, corrections = [], stale = { count: 0, items: [] }, linkNote = '', focusedLink = null, hoverLink = null, pick = [], cross = [0, 0];
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const LABEL = { 'restricted zone entry': '⚠ restricted zone entry · candidate', dwell: '⏱ dwell in restricted zone · candidate' };
   const SHORT = { 'restricted zone entry': 'restricted zone entry', dwell: 'dwell' };
@@ -288,10 +288,10 @@ import * as THREE from 'three';
 
   // ---- track links ----
   async function loadLinks() {
-    links = null; corrections = []; linkNote = '';
+    links = null; corrections = []; stale = { count: 0, items: [] }; linkNote = '';
     try {
       const res = await fetch(`/api/site-map/${encodeURIComponent(slot)}/links`);
-      if (res.ok) { const j = await res.json(); links = j.links; corrections = j.corrections; }
+      if (res.ok) { const j = await res.json(); links = j.links; corrections = j.corrections; stale = j.stale_corrections || stale; }
       else linkNote = res.status === 404 ? 'No track links: this slot has no track data.' : `Track links unavailable (HTTP ${res.status}).`;
     } catch { linkNote = 'Track links unavailable.'; }
     if (focusedLink && !(links || []).some(l => l.id === focusedLink)) focusedLink = null;
@@ -301,13 +301,27 @@ import * as THREE from 'three';
     $('site-map-pick-a').value = ids[0] || ''; $('site-map-pick-b').value = ids[1] || '';
     if (gl && mode === '3d') render3d(); else redraw();
   }
+  // An action not yet undone; undo entries point at their target by log index.
+  function canUndo(id) {
+    const undone = new Set(corrections.filter(c => c.action === 'undo').map(c => c.target));
+    return corrections.some((c, i) => c.link_id === id && c.action !== 'undo' && !undone.has(i));
+  }
   function renderLinks() {
     const ul = $('site-map-links');
+    $('site-map-stale').textContent = stale.count ? `${stale.count} correction${stale.count === 1 ? ' was' : 's were'} made on an older track set and ${stale.count === 1 ? 'is' : 'are'} not applied.` : '';
     for (const [id, i] of [['site-map-pick-a', 0], ['site-map-pick-b', 1]]) {
       const sel = $(id);
       sel.replaceChildren(mk('option', 'Choose a track'), ...data.tracks.map(tr => Object.assign(mk('option', `${tr.id} (${tr.camera})`), { value: tr.id })));
       sel.options[0].value = ''; sel.value = pick[i] || '';
     }
+    // A split link has no row, so its Undo lives in this list of reviewer corrections not yet undone.
+    const undone = new Set(corrections.filter(c => c.action === 'undo').map(c => c.target));
+    $('site-map-corrections').replaceChildren(...corrections.flatMap((c, i) => (c.action === 'undo' || undone.has(i)) ? [] : [(() => {
+      const li = mk('li', undefined, 'manual'), [a, b] = c.action === 'split' ? c.link_id.split('~') : [c.a, c.b];
+      const un = mk('button', 'Undo', 'act'); un.type = 'button'; un.setAttribute('aria-label', `Undo ${c.action} of track ${a} and track ${b}`);
+      un.addEventListener('click', () => linkAction(`${c.link_id}/undo`, 'Correction undone.'));
+      li.append(mk('span', `${c.action === 'split' ? 'Split' : 'Merged'}: track ${a} and track ${b}`, 'meta'), un); return li;
+    })()]));
     if (!links) { ul.replaceChildren(mk('li', linkNote || 'Loading links…', 'meta')); return; }
     if (!links.length) { ul.replaceChildren(mk('li', 'No links between tracks.', 'meta')); return; }
     ul.replaceChildren(...links.map(l => {
@@ -322,7 +336,7 @@ import * as THREE from 'three';
       const sp = mk('button', 'Split', 'act'); sp.type = 'button'; sp.setAttribute('aria-label', `Split link track ${l.a} to track ${l.b}`);
       sp.addEventListener('click', () => linkAction(`${l.id}/split`, `Link split: track ${l.a} and track ${l.b} are no longer linked.`, l.id));
       row.append(sp);
-      if (corrections.some(c => c.link_id === l.id)) {
+      if (canUndo(l.id)) {
         const un = mk('button', 'Undo', 'act'); un.type = 'button'; un.setAttribute('aria-label', `Undo correction on link track ${l.a} to track ${l.b}`);
         un.addEventListener('click', () => linkAction(`${l.id}/undo`, 'Correction undone.', l.id));
         row.append(un);
@@ -334,7 +348,7 @@ import * as THREE from 'three';
   async function linkAction(path, done, keep) {
     try {
       const j = await api('POST', `/api/site-map/${encodeURIComponent(slot)}/links/${path}`, path === 'merge' ? { a: pick[0], b: pick[1] } : undefined);
-      links = j.links; corrections = j.corrections; linkNote = '';
+      links = j.links; corrections = j.corrections; stale = j.stale_corrections || stale; linkNote = '';
       status.textContent = done;
     } catch (err) { status.textContent = `Link change failed: ${err.message}`; return; }
     if (!links.some(l => l.id === focusedLink)) focusedLink = null;
@@ -571,7 +585,7 @@ import * as THREE from 'three';
     if (typing) return;
     const k = e.key.toLowerCase(), inLinks = e.target.closest && e.target.closest('#site-map-links');
     if (k === 's' && inLinks && focusedLink) { const l = links.find(x => x.id === focusedLink); if (l) linkAction(`${l.id}/split`, `Link split: track ${l.a} and track ${l.b} are no longer linked.`); return; }
-    if (k === 'u' && inLinks && focusedLink) { if (corrections.some(c => c.link_id === focusedLink)) linkAction(`${focusedLink}/undo`, 'Correction undone.'); else status.textContent = 'No correction to undo on this link.'; return; }
+    if (k === 'u' && inLinks && focusedLink) { if (canUndo(focusedLink)) linkAction(`${focusedLink}/undo`, 'Correction undone.'); else status.textContent = 'No correction to undo on this link.'; return; }
     if (k === 'm') { mergePicked(); return; }
     if (e.key.toLowerCase() === 't') setMode(mode === '2d' ? '3d' : '2d');
     else if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); if (t >= duration) t = 0; play(!playing); }

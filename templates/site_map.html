@@ -44,7 +44,7 @@
       <aside class="site-map-side" aria-label="Map details">
         <h2>Legend</h2>
         <ul class="site-map-legend">
-          <li><span class="swatch swatch-covered" aria-hidden="true"></span><span>Covered: ground a camera sees, up to <span id="site-map-range">60</span> m</span></li>
+          <li><span class="swatch swatch-covered" aria-hidden="true"></span><span>Covered: ground a camera sees, up to <span id="site-map-range">80</span> m</span></li>
           <li><span class="swatch swatch-blind" aria-hidden="true"></span><span>Blind spot: hatched ground no camera sees</span></li>
           <li><span class="swatch swatch-camera" aria-hidden="true"></span><span>Camera position, with its name</span></li>
           <li><span class="swatch swatch-person" aria-hidden="true"></span><span>Person track: small round dot</span></li>
@@ -75,7 +75,9 @@
         <details class="site-map-panel">
           <summary>Track links</summary>
           <p class="site-map-note">Advisory. A dashed link is a guess that two tracks may be the same person, not reviewed. Split it or confirm by merging.</p>
+          <p class="site-map-note" id="site-map-stale" role="status"></p>
           <ul class="site-map-links" id="site-map-links"></ul>
+          <ul class="site-map-links" id="site-map-corrections" aria-label="Reviewer corrections"></ul>
           <form class="site-map-merge" id="site-map-merge" aria-label="Merge two tracks">
             <label>Track A <select id="site-map-pick-a"></select></label>
             <label>Track B <select id="site-map-pick-b"></select></label>
