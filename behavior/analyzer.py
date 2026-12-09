@@ -579,3 +579,55 @@ class TemporalAnalyzer:
                 or any(not isinstance(d, str) or len(d) > 160 for d in details)):
             raise RuntimeError("model output did not match the description schema")
         return parsed
+
+    VERIFY_ACTIONS = ("climbing", "boundary_entry", "access_interaction", "object_tampering", "other_observable_event")
+    VERIFY_PROMPT = (
+        "Definitions. climbing = body lifted onto or over a wall, fence, gate, railing or obstacle, or through a "
+        "window; NOT stairs, ramps or escalators. boundary_entry = through a window or over/through a barrier that "
+        "is not a normal passage; NOT a normally used door. access_interaction = repeated or forceful pulling, "
+        "pushing, kicking or prying at a closed door, window, gate or lock; NOT opening a door once. "
+        "object_tampering = visibly striking, prying, cutting, breaking or damaging an object or fixture; NOT "
+        "touching or carrying. other_observable_event = another concrete non-routine physical action such as a "
+        "fall or fight. Answer with the one action the frames actually show, or none if no listed action is "
+        "visible. Do not infer identity or intent. Return JSON {action, reason}."
+    )
+
+    def verify_action(self, frames: list[Path], start: float, end: float, proposed_action: str, description: str) -> dict:
+        """Second-pass forced choice over the same window; never raises, falls back to the proposed action."""
+        import urllib.request
+
+        fallback = {"action": proposed_action, "reason": "verifier unavailable"}
+        try:
+            if len(frames) > 8:
+                frames = [frames[round(i * (len(frames) - 1) / 7)] for i in range(8)]
+            images = []
+            for i, f in enumerate(frames):
+                stamp = start + i * (end - start) / max(1, len(frames) - 1) if len(frames) > 1 else start
+                images.append({"type": "text", "text": f"Frame timestamp: {stamp:.3f}s"})
+                images.append({"type": "image_url", "image_url": {
+                    "url": "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()}})
+            schema = {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
+                      "properties": {"action": {"type": "string", "enum": [*self.VERIFY_ACTIONS, "none"]},
+                                     "reason": {"type": "string", "maxLength": 300}}}
+            text = f"A first pass proposed: {proposed_action}: {description}\n{self.VERIFY_PROMPT}"
+            body = _json({
+                "model": self.model_name,
+                "messages": [{"role": "user", "content": [{"type": "text", "text": text}, *images]}],
+                "temperature": 0, **_reasoning(), "max_tokens": 200,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "action_check", "strict": True, "schema": schema}},
+            }).encode()
+            req = urllib.request.Request(self.base_url + "/v1/chat/completions", data=body,
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=self._request_timeout_s()) as response:
+                data = json.loads(response.read())
+            choice = data["choices"][0]
+            if choice.get("finish_reason") == "length":
+                return fallback
+            content = choice["message"]["content"]
+            parsed = json.loads(content) if isinstance(content, str) else content
+            if (set(parsed) != {"action", "reason"} or parsed["action"] not in (*self.VERIFY_ACTIONS, "none")
+                    or not isinstance(parsed["reason"], str)):
+                return fallback
+            return {"action": parsed["action"], "reason": parsed["reason"][:300]}
+        except Exception:
+            return fallback
