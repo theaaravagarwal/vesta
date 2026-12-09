@@ -150,6 +150,12 @@ class ReplayBenchmarkTests(unittest.TestCase):
             runner.run(phase="development")
         runner.ledger.close()
 
+    def test_runner_fails_fast_when_model_is_missing(self):
+        runner = ReplayRunner(plan(), runtime=self.root / "runtime")
+        with self.assertRaisesRegex(ReplayPlanError, "model file not found"):
+            runner.run(model=str(self.root / "nope.pt"))
+        runner.ledger.close()
+
     def test_ledger_retires_a_heldout_manifest_and_allows_repeated_development_config(self):
         with tempfile.TemporaryDirectory() as temporary:
             ledger = QualificationLedger(Path(temporary) / "cycle.json")

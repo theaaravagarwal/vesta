@@ -716,6 +716,8 @@ class ReplayRunner:
             raise ReplayPlanError("runner phase must be development or held_out")
         if any(clip.get("split") != phase for clip in self.plan.get("clips", [])):
             raise ReplayPlanError("runner phase must match every frozen manifest clip split")
+        if self.collector_factory is None and not (model and Path(model).is_file()):
+            raise ReplayPlanError(f"model file not found: {model or '(none)'}")
         phase_budget_s = budget(phase)["wall_clock_s"]
         self.timeout_s = phase_budget_s if self.timeout_s is None else min(self.timeout_s, phase_budget_s)
         effective_imgsz = self.imgsz if imgsz is None else imgsz
