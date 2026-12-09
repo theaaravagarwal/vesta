@@ -27,6 +27,26 @@ class BoundaryCrossingIntegrationTests(unittest.TestCase):
         self.assertEqual(engine.update([obs("t1", 0.65)], 1.0)[0].direction, "b_to_a")
         self.assertEqual(engine.update([obs("t1", 0.70)], 1.2), [])
 
+    def test_id_switch_loses_crossing_unless_stitched(self):
+        def run(**kw):
+            engine = CrossingEngine([LINE], **kw)
+            out = []
+            out += engine.update([obs("t1", 0.35)], 0.0)
+            out += engine.update([obs("t4", 0.65)], 1.0)  # t1 vanished, t4 appears across the line
+            out += engine.update([obs("t4", 0.70)], 1.2)
+            return out
+        self.assertEqual(run(), [])
+        crossings = run(stitch_s=2.0, stitch_dist=0.4)
+        self.assertEqual([(c.track_id, c.direction, c.started_at) for c in crossings], [("t4", "b_to_a", 0.0)])
+        self.assertEqual(run(stitch_s=2.0, stitch_dist=0.1), [])  # too far apart
+
+    def test_stitch_same_side_handoff_is_silent_and_lost_track_used_once(self):
+        engine = CrossingEngine([LINE], stitch_s=2.0, stitch_dist=0.4)
+        engine.update([obs("t1", 0.35)], 0.0)
+        self.assertEqual(engine.update([obs("t2", 0.30)], 1.0), [])
+        # t2 still present, t1 already claimed: t3 has nothing to inherit.
+        self.assertEqual(engine.update([obs("t2", 0.31), obs("t3", 0.65)], 1.1), [])
+
     def test_approach_and_turnback_without_crossing_is_silent(self):
         engine = CrossingEngine([LINE])
         for timestamp, x in enumerate((0.35, 0.43, 0.47, 0.43, 0.36)):

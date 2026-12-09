@@ -177,6 +177,13 @@ class ReplayDiagnosticTrace:
                 self._status = "closed"
 
 
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class Crossing:
     line_id: str
@@ -191,11 +198,15 @@ class CrossingEngine:
     """Per-camera crossing state with segment bounds, hysteresis, and dedupe."""
 
     def __init__(self, lines: list[dict[str, Any]], hysteresis: float = 0.015,
-                 endpoint_margin: float = 0.06, dedupe_s: float = 3.0):
+                 endpoint_margin: float = 0.06, dedupe_s: float = 3.0,
+                 stitch_s: float = 0.0, stitch_dist: float = 0.1):
         self.lines = [line for line in lines if line["enabled"]]
         self.hysteresis = hysteresis
         self.endpoint_margin = endpoint_margin
         self.dedupe_s = dedupe_s
+        self.stitch_s = stitch_s
+        self.stitch_dist = stitch_dist
+        self._last: dict[tuple[str, str], tuple[float, tuple[float, float]]] = {}
         self._sides: dict[tuple[str, str], int] = {}
         self._observed_at: dict[tuple[str, str], float] = {}
         self._dedupe: dict[tuple[str, str, str], float] = {}
@@ -204,11 +215,30 @@ class CrossingEngine:
     def reset(self) -> None:
         self._sides.clear()
         self._observed_at.clear()
+        self._last.clear()
         self._dedupe.clear()
+
+    def _stitch(self, key: tuple[str, str], point: tuple[float, float], timestamp: float,
+                present: set[str]) -> int | None:
+        """Inherit the side and start time of a just-lost nearby track on the same line (ID switch)."""
+        best, best_d = None, self.stitch_dist
+        for other, (seen, last) in self._last.items():
+            if other[0] != key[0] or other[1] in present or other not in self._sides \
+                    or not 0 <= timestamp - seen <= self.stitch_s:
+                continue
+            d = math.dist(point, last)
+            if d <= best_d:
+                best, best_d = other, d
+        if best is None:
+            return None
+        self._observed_at[key] = self._observed_at.pop(best, timestamp)
+        del self._last[best]
+        return self._sides.pop(best)
 
     def update(self, observations: list[dict[str, Any]], timestamp: float) -> list[Crossing]:
         crosses: list[Crossing] = []
         self.last_decisions = []
+        present = {str(o.get("track_id", "")) for o in observations}
         for observation in observations:
             track_id = str(observation.get("track_id", ""))
             point = ground_point(observation)
@@ -229,7 +259,10 @@ class CrossingEngine:
                 side = 1 if signed > 0 else -1
                 key = (line["id"], track_id)
                 old = self._sides.get(key)
+                if old is None and self.stitch_s > 0:
+                    old = self._stitch(key, point, timestamp, present)
                 self._sides[key] = side
+                self._last[key] = (timestamp, point)
                 if old is None:
                     self._observed_at[key] = timestamp
                     self.last_decisions.append({**detail, "side": side, "decision": "new_track"})
@@ -694,7 +727,8 @@ class BoundaryCollectorService:
                                    sequence=sequence, error=None, alerts_paused=False, reason=None,
                                    source_kind=config.get("source_kind"), replay_asset_id=config.get("replay_asset_id"),
                                    source_provenance=replay_provenance or {}, metrics=metrics)
-        engine = CrossingEngine(lines)
+        engine = CrossingEngine(lines, stitch_s=_env_float("BEHAVIOR_CROSSING_STITCH_S", 0.0),
+                                stitch_dist=_env_float("BEHAVIOR_CROSSING_STITCH_DIST", 0.1))
         pre: deque[bytes] = deque(maxlen=self.pre_frames)
         pre_media_timestamps: deque[float | None] = deque(maxlen=self.pre_frames)
         pending: list[_PendingCrossing] = []
