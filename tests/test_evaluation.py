@@ -114,6 +114,17 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(r["precision"], 1)
         self.assertEqual(r["mean_start_error_s"], 0)
 
+    def test_strict_counts_failed_clip_truth_as_false_negatives(self):
+        m = self.manifest()
+        m["clips"].append(dict(m["clips"][0], id="failed"))
+        r = score(m, {"a": {"status": "done", "events": m["clips"][0]["events"]},
+                      "failed": {"status": "error", "events": []}})
+        self.assertEqual(r["false_negative"], 0)
+        self.assertEqual(r["recall"], 1.0)
+        strict = r["strict"]
+        self.assertEqual((strict["true_positive"], strict["false_positive"], strict["false_negative"]), (1, 0, 1))
+        self.assertEqual((strict["precision"], strict["recall"]), (1.0, 0.5))
+
     def test_clip_outcomes_and_coverage_keep_missing_failed_and_unreviewed_visible(self):
         m = self.manifest()
         m["clips"].extend(

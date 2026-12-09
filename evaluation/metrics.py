@@ -104,7 +104,7 @@ def score(manifest, predictions, threshold=0.3, ignore_action=False):
     predictions = {k: v for k, v in predictions.items() if k != "run" or run is None}
     if set(predictions) - expected_ids:
         raise ValueError("predictions contain unknown clip IDs")
-    tp = fp = fn = 0
+    tp = fp = fn = failed_truth = 0
     by_action = {}
     seconds = 0.0
     errors, unreviewed, missing, evaluated = [], [], [], []
@@ -159,6 +159,7 @@ def score(manifest, predictions, threshold=0.3, ignore_action=False):
             continue
         if prediction.get("status") != "done":
             errors.append(cid)
+            failed_truth += len(clip.get("events", []))
             outcome["status"] = "failed"
             coverage["failed"]["clips"] += 1
             if duration_valid:
@@ -225,6 +226,13 @@ def score(manifest, predictions, threshold=0.3, ignore_action=False):
         "false_negative": fn,
         "precision": tp / (tp + fp) if tp + fp else None,
         "recall": tp / (tp + fn) if tp + fn else None,
+        "strict": {
+            "true_positive": tp,
+            "false_positive": fp,
+            "false_negative": fn + failed_truth,
+            "precision": tp / (tp + fp) if tp + fp else None,
+            "recall": tp / (tp + fn + failed_truth) if tp + fn + failed_truth else None,
+        },
         "precision_wilson_95": wilson(tp, tp + fp),
         "recall_wilson_95": wilson(tp, tp + fn),
         "false_alerts_per_video_hour": fp / (seconds / 3600) if seconds else None,
