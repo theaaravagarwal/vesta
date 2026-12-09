@@ -28,6 +28,7 @@
       <figure class="site-map-figure">
         <div class="site-map-tools">
           <button type="button" id="site-map-view" aria-keyshortcuts="T">3D view</button>
+          <button type="button" id="site-map-follow" aria-pressed="false" aria-keyshortcuts="F" disabled>Follow selected person</button>
         </div>
         <div class="site-map-stage">
           <canvas id="site-map-canvas" width="900" height="900" role="application" tabindex="0" aria-label="Top-down site map. In zone drawing mode, arrow keys move the crosshair 1 metre, Shift and arrow 10 metres, Space adds a corner." aria-describedby="site-map-caption"></canvas>
@@ -52,6 +53,7 @@
           <li><span class="swatch swatch-zone" aria-hidden="true"></span><span>Restricted zone, approved: solid outline, produces candidates</span></li>
           <li><span class="swatch swatch-draft" aria-hidden="true"></span><span>Restricted zone, draft: dotted outline, no candidates</span></li>
           <li><span class="swatch swatch-link-auto" aria-hidden="true"></span><span>Dashed line: possibly the same person, auto-linked, unreviewed</span></li>
+          <li><span class="swatch swatch-route" aria-hidden="true"></span><span>Thick orange line with time ticks: the selected person's whole route</span></li>
           <li><span class="swatch swatch-link-manual" aria-hidden="true"></span><span>Solid line: linked by a reviewer</span></li>
         </ul>
         <h2>Candidate events</h2>
@@ -71,6 +73,12 @@
             </form>
           </div>
           <ul class="site-map-zones" id="site-map-zones"></ul>
+        </details>
+        <details class="site-map-panel" id="site-map-people-panel">
+          <summary>People across cameras</summary>
+          <p class="site-map-note">Each row is a chain of linked tracks: one possible person seen on several cameras. Select one to see its whole route and replay from its start. Advisory: auto-linked chains are guesses, not reviewed.</p>
+          <ul class="site-map-people" id="site-map-people"></ul>
+          <button type="button" id="site-map-people-clear" class="act" hidden>Clear selection</button>
         </details>
         <details class="site-map-panel">
           <summary>Track links</summary>
@@ -95,7 +103,7 @@
         </details>
         <details class="site-map-panel">
           <summary>Keyboard</summary>
-          <p class="site-map-keys">Keys: Space play or pause, Left and Right seek 5 s, T switch 3D and top-down, Enter finish zone, Esc cancel. Zone drawing with the map focused: arrows move the crosshair 1 m (Shift 10 m), Space adds a corner. Track links: focus a link row, then S split, U undo; M merge the two selected tracks.</p>
+          <p class="site-map-keys">Keys: Space play or pause, Left and Right seek 5 s, T switch 3D and top-down, F follow the selected person, Enter finish zone, Esc cancel. Zone drawing with the map focused: arrows move the crosshair 1 m (Shift 10 m), Space adds a corner. Track links: focus a link row, then S split, U undo; M merge the two selected tracks.</p>
         </details>
       </aside>
     </div>

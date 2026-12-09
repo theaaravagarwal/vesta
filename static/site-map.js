@@ -22,10 +22,14 @@ import * as THREE from 'three';
   const SHORT = { 'restricted zone entry': 'restricted zone entry', dwell: 'dwell' };
   const AUTO_TEXT = 'possibly the same person · auto-linked, unreviewed', MANUAL_TEXT = 'linked by reviewer';
   const isManual = l => l.kind === 'manual' || l.reviewed;
+  const PATH_TEXT = 'possibly the same person (auto-linked, unreviewed)';
+  const TRAIL_S = 10, TRAIL_N = 5, FOLLOW_Z = 2.5, K = 2;  // trail seconds and fade steps; follow zoom; static-layer resolution factor
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let byId = new Map(), paths = [], people = [], sel = null, follow = false, sc = null;
 
   // Connector between two linked tracks: end of the earlier to start of the later, or the first common time when they overlap.
   function linkEnds(l) {
-    const A = data.tracks.find(x => x.id === l.a), B = data.tracks.find(x => x.id === l.b);
+    const A = byId.get(l.a), B = byId.get(l.b);
     if (!A || !B || !A.points.length || !B.points.length) return null;
     const s0 = tr => tr.points[0][0], e0 = tr => tr.points[tr.points.length - 1][0];
     const lo = Math.max(s0(A), s0(B));
@@ -39,15 +43,16 @@ import * as THREE from 'three';
   function at(tr, s) {
     const p = tr.points;
     if (!p.length || s < p[0][0] || s > p[p.length - 1][0]) return null;
-    let i = 1;
-    while (i < p.length - 1 && p[i][0] < s) i++;
     if (p.length === 1) return p[0].slice(1);
+    let lo = 1, hi = p.length - 1;  // first i >= 1 with p[i][0] >= s
+    while (lo < hi) { const m = (lo + hi) >> 1; if (p[m][0] < s) lo = m + 1; else hi = m; }
+    const i = lo;
     const a = p[i - 1], b = p[i], f = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0])));
     return [0, 1, 2].map(k => a[k + 1] + (b[k + 1] - a[k + 1]) * f);
   }
 
   // Fit the cameras plus margin, not the whole site, so coverage is readable.
-  function view() {
+  function baseView() {
     const pts = data.cameras.flatMap(c => [c.center.slice(0, 2), ...c.fov]);
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const pad = 20;
@@ -56,64 +61,109 @@ import * as THREE from 'three';
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     [x0, x1, y0, y1] = [cx - side / 2, cx + side / 2, cy - side / 2, cy + side / 2];
     const s = canvas.width / side;
-    return { x0, y1, s, px: (x, y) => [(x - x0) * s, (y1 - y) * s], inv: (u, w) => [x0 + u / s, y1 - w / s] };
+    return { x0, y1, s, z: 1, ox: 0, oy: 0, px: (x, y) => [(x - x0) * s, (y1 - y) * s], inv: (u, w) => [x0 + u / s, y1 - w / s] };
+  }
+  // Position of the selected person along their whole route, also between cameras; null when not selected or outside the route.
+  const whoPos = () => sel && at(sel.route, t);
+  // Follow zooms the top-down view and keeps the selected person at its centre.
+  function view() {
+    const b = baseView(), p = follow && mode === '2d' && whoPos();
+    if (!p) return b;
+    const z = FOLLOW_Z, [bu, bw] = b.px(p[0], p[1]), ox = bu - canvas.width / 2 / z, oy = bw - canvas.height / 2 / z;
+    return { z, ox, oy, s: b.s * z, px: (x, y) => { const [u, w] = b.px(x, y); return [(u - ox) * z, (w - oy) * z]; }, inv: (u, w) => b.inv(u / z + ox, w / z + oy) };
   }
 
-  function hatch() {
+  function hatch(g) {
     const tile = document.createElement('canvas');
     tile.width = tile.height = 8;
     const t = tile.getContext('2d');
     t.strokeStyle = color('--line-strong');
     t.lineWidth = 1.5;
     t.beginPath(); t.moveTo(0, 8); t.lineTo(8, 0); t.stroke();
-    return ctx.createPattern(tile, 'repeat');
+    return g.createPattern(tile, 'repeat');
+  }
+
+  // Ground, coverage and camera markers change only with the data or the selected camera: paint them once, offscreen.
+  function staticLayer() {
+    const key = `${selected}|${ground.complete && ground.naturalWidth > 0}`;
+    if (sc && sc.data === data && sc.key === key) return sc.canvas;
+    const c = (sc && sc.canvas) || document.createElement('canvas');
+    c.width = canvas.width * K; c.height = canvas.height * K;
+    const g = c.getContext('2d');
+    g.scale(K, K);
+    drawStatic(g, baseView());
+    sc = { data, key, canvas: c };
+    return c;
+  }
+
+  function drawStatic(g, v) {
+    const [bx0, by0, bx1, by1] = data.bounds;
+    const [gx, gy] = v.px(bx0, by1);
+    const gw = (bx1 - bx0) * v.s, gh = (by1 - by0) * v.s;
+    if (ground.complete && ground.naturalWidth) {
+      g.drawImage(ground, gx, gy, gw, gh);
+      // Hatch only where the site has ground; coverage fills hide it, leaving blind spots hatched.
+      g.save();
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = hatch(g);
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.restore();
+    }
+    for (const cam of data.cameras) {
+      const on = selected === null || selected === cam.name;
+      g.beginPath();
+      cam.fov.forEach((p, i) => { const [x, y] = v.px(p[0], p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.closePath();
+      g.fillStyle = color('--panel');  // opaque under-fill hides the blind-spot hatch
+      g.fill();
+      g.globalAlpha = on ? 0.35 : 0.12;
+      g.fillStyle = color('--blue');
+      g.fill();
+      g.globalAlpha = 1;
+      g.lineWidth = selected === cam.name ? 3 : 1.5;
+      g.strokeStyle = color('--blue');
+      g.stroke();
+    }
+    for (const cam of data.cameras) {
+      const [x, y] = v.px(cam.center[0], cam.center[1]);
+      g.fillStyle = color('--ink');
+      g.beginPath(); g.arc(x, y, selected === cam.name ? 7 : 5, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  // Labels are drawn live so they stay crisp and crowd-checked in the zoomed follow view. The selected camera goes first; a label that would
+  // overlap one already placed tries the other sides, else is skipped (full names are in the Cameras list).
+  function drawLabels(v) {
+    ctx.font = '600 14px ' + color('--font');
+    const placed = [], clash = b => placed.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    const cams = [...data.cameras].sort((a, b) => (b.name === selected) - (a.name === selected));
+    ctx.lineWidth = 3; ctx.strokeStyle = 'white'; ctx.fillStyle = color('--ink');
+    for (const cam of cams) {
+      const [x, y] = v.px(cam.center[0], cam.center[1]);
+      if (x < -50 || y < -20 || x > canvas.width + 50 || y > canvas.height + 20) continue;
+      const w = ctx.measureText(cam.name).width;
+      const spot = [[x + 9, y - 7], [x + 9, y + 19], [x - 9 - w, y - 7], [x - 9 - w, y + 19]].find(([lx, ly]) => !clash([lx - 2, ly - 15, lx + w + 2, ly + 4]));
+      if (!spot) continue;
+      placed.push([spot[0] - 2, spot[1] - 15, spot[0] + w + 2, spot[1] + 4]);
+      ctx.strokeText(cam.name, spot[0], spot[1]); ctx.fillText(cam.name, spot[0], spot[1]);
+    }
   }
 
   function draw() {
     if (!data) return;
     const v = view2 = view();
-    const [bx0, by0, bx1, by1] = data.bounds;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const [gx, gy] = v.px(bx0, by1);
-    const gw = (bx1 - bx0) * v.s, gh = (by1 - by0) * v.s;
-    if (ground.complete && ground.naturalWidth) {
-      ctx.drawImage(ground, gx, gy, gw, gh);
-      // Hatch only where the site has ground; coverage fills hide it, leaving blind spots hatched.
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = hatch();
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.restore();
-    }
-    for (const cam of data.cameras) {
-      const on = selected === null || selected === cam.name;
-      ctx.beginPath();
-      cam.fov.forEach((p, i) => { const [x, y] = v.px(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-      ctx.closePath();
-      ctx.fillStyle = color('--panel');  // opaque under-fill hides the blind-spot hatch
-      ctx.fill();
-      ctx.globalAlpha = on ? 0.35 : 0.12;
-      ctx.fillStyle = color('--blue');
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = selected === cam.name ? 3 : 1.5;
-      ctx.strokeStyle = color('--blue');
-      ctx.stroke();
-    }
-    ctx.font = '600 14px ' + color('--font');
-    for (const cam of data.cameras) {
-      const [x, y] = v.px(cam.center[0], cam.center[1]);
-      ctx.fillStyle = color('--ink');
-      ctx.beginPath(); ctx.arc(x, y, selected === cam.name ? 7 : 5, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = 'white';
-      ctx.strokeText(cam.name, x + 9, y - 7);
-      ctx.fillText(cam.name, x + 9, y - 7);
-    }
+    ctx.setTransform(v.z / K, 0, 0, v.z / K, -v.ox * v.z, -v.oy * v.z);
+    ctx.drawImage(staticLayer(), 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawLabels(v);
     drawZones(v);
     drawLinks(v);
+    drawRoute(v);
     drawTracks(v);
     // 10 m scale bar
     const bar = 10 * v.s;
+    ctx.font = '600 13px ' + color('--font');
     ctx.fillStyle = color('--ink');
     ctx.fillRect(16, canvas.height - 24, bar, 4);
     ctx.fillText('10 m', 16, canvas.height - 30);
@@ -156,6 +206,7 @@ import * as THREE from 'three';
       if (!ends) continue;
       const [x0, y0] = v.px(ends[0][0], ends[0][1]), [x1, y1] = v.px(ends[1][0], ends[1][1]);
       const man = isManual(l);
+      ctx.globalAlpha = sel && !sel.linkIds.has(l.id) ? 0.15 : 1;
       ctx.lineWidth = focusedLink === l.id ? 5 : 3; ctx.strokeStyle = color('--blue'); ctx.setLineDash(man ? [] : [8, 6]);
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
       // Hollow end marker at the later track's start (or the first shared moment when they overlap).
@@ -166,13 +217,14 @@ import * as THREE from 'three';
         ctx.strokeText(txt, mx, my); ctx.fillText(txt, mx, my);
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   // Link whose drawn line is within 6 canvas px of the pointer, or null.
   function linkAt(ev) {
     if (!links || !data) return null;
     const r = canvas.getBoundingClientRect(), px = (ev.clientX - r.left) * canvas.width / r.width, py = (ev.clientY - r.top) * canvas.height / r.height;
-    const v = view();
+    const v = view2 || view();
     let best = null, bd = 6;
     for (const l of links) {
       const ends = linkEnds(l);
@@ -192,24 +244,81 @@ import * as THREE from 'three';
   });
   canvas.addEventListener('pointerleave', () => { if (hoverLink) { hoverLink = null; redraw(); } });
 
+  // The selected person's whole route as one polyline (travelled part solid), with a time tick every 10 s.
+  function drawRoute(v) {
+    if (!sel) return;
+    const pts = sel.route.points;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = color('--amber'); ctx.lineWidth = 6;
+    for (const done of [false, true]) {
+      ctx.globalAlpha = done ? 1 : 0.4;
+      ctx.beginPath();
+      let n = 0;
+      for (const p of pts) {
+        if (done && p[0] > t) break;
+        const [x, y] = v.px(p[1], p[2]); n++ ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      if (done) { const w = whoPos(); if (w) { const [x, y] = v.px(w[0], w[1]); ctx.lineTo(x, y); } }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.font = '600 12px ' + color('--font'); ctx.lineWidth = 2;
+    let lx = -1e9, ly = -1e9;
+    for (const [ts, x0, y0] of sel.ticks) {
+      const [x, y] = v.px(x0, y0);
+      ctx.fillStyle = 'white'; ctx.strokeStyle = color('--amber');
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (Math.hypot(x - lx, y - ly) < 44) continue;  // skip a time label that would sit on the previous one
+      lx = x; ly = y;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'white'; ctx.fillStyle = color('--amber-dark');
+      ctx.strokeText(fmt(ts), x + 7, y + 15); ctx.fillText(fmt(ts), x + 7, y + 15); ctx.lineWidth = 2;
+    }
+  }
+
   function drawTracks(v) {
     const hot = new Map();
     for (const e of activeEvents()) hot.set(e.track_id, [...(hot.get(e.track_id) || []), e.kind]);
-    ctx.font = '600 13px ' + color('--font');
+    // Trails: the last 10 s behind each dot, in TRAIL_N steps that fade out; batched into one path per step and group (selected person's chain / others).
+    const steps = reduced.matches ? 1 : TRAIL_N;  // reduced motion: one uniform, static trail
+    const groups = [0, 1].map(() => Array.from({ length: steps }, () => new Path2D()));
+    const dots = [];
     for (const tr of data.tracks) {
       const p = at(tr, t);
       if (!p) continue;
+      dots.push([tr, p]);
+      const g = groups[sel && !sel.ids.has(tr.id) ? 1 : 0], t0 = tr.points[0][0];
+      let prev = at(tr, Math.max(t0, t - TRAIL_S));
+      if (!prev) continue;
+      let [px, py] = v.px(prev[0], prev[1]);
+      for (let k = 1; k <= steps; k++) {
+        const q = at(tr, Math.max(t0, t - TRAIL_S * (1 - k / steps))); if (!q) break;
+        const [x, y] = v.px(q[0], q[1]);
+        if (x !== px || y !== py) { g[k - 1].moveTo(px, py); g[k - 1].lineTo(x, y); }
+        px = x; py = y;
+      }
+    }
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = color('--ink');
+    groups.forEach((g, gi) => g.forEach((path, k) => { ctx.globalAlpha = (steps === 1 ? 0.45 : 0.08 + 0.5 * (k + 1) / steps) * (gi ? 0.3 : 1); ctx.stroke(path); }));
+    ctx.globalAlpha = 1;
+    ctx.font = '600 13px ' + color('--font');
+    for (const [tr, p] of dots) {
       const [x, y] = v.px(p[0], p[1]);
-      const kind = hot.get(tr.id);
+      const kind = hot.get(tr.id), dim = sel && !sel.ids.has(tr.id);
+      ctx.globalAlpha = dim ? 0.3 : 1;
       if (pick.includes(tr.id)) { ctx.lineWidth = 3; ctx.strokeStyle = color('--blue'); ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.stroke(); }
       ctx.lineWidth = 2; ctx.strokeStyle = 'white';
-      ctx.fillStyle = kind ? color('--red') : color('--ink');
-      ctx.beginPath(); ctx.arc(x, y, kind ? 9 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = kind ? color('--red') : sel && !dim ? color('--amber-dark') : color('--ink');
+      ctx.beginPath(); ctx.arc(x, y, kind ? 9 : dim ? 4 : sel ? 6 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (kind) {
         ctx.fillStyle = color('--red'); ctx.lineWidth = 3;
         const txt = `⚠ ${kind.map(k => SHORT[k] || k).join(', ')} · candidate`;
         ctx.strokeText(txt, x + 12, y + 4); ctx.fillText(txt, x + 12, y + 4);
       }
+    }
+    ctx.globalAlpha = 1;
+    const w = whoPos();  // the selected person now: a ring that stays on them
+    if (w) {
+      const [x, y] = v.px(w[0], w[1]);
+      ctx.lineWidth = 4; ctx.strokeStyle = 'white'; ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = color('--amber'); ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.stroke();
     }
   }
 
@@ -238,7 +347,7 @@ import * as THREE from 'three';
       return [dt, dd];
     }));
     document.getElementById('site-map-range').textContent = String(data.max_range_m);
-    renderEvents(); renderZones(); renderLinks();
+    renderEvents(); renderZones(); renderLinks();  // renderPeople runs after the links load
   }
 
   // ---- side panel: candidate events and zones ----
@@ -286,12 +395,69 @@ import * as THREE from 'three';
     }));
   }
 
+  // ---- people across cameras: chains of linked tracks ----
+  function personInfo(ids) {
+    const set = new Set(ids), trs = ids.map(i => byId.get(i)).filter(Boolean);
+    if (trs.length < 2) return null;
+    const lks = (links || []).filter(l => set.has(l.a) && set.has(l.b));
+    const cams = trs.map(x => x.camera).filter((c, i, a) => i === 0 || c !== a[i - 1]);
+    const start = Math.min(...trs.map(x => x.points[0][0])), end = Math.max(...trs.map(x => x.points[x.points.length - 1][0]));
+    return { key: ids[0], ids, set, trs, lks, cams, start, end, manual: lks.length > 0 && lks.every(isManual) };
+  }
+  // One continuous route: each track in start order, a later track only adding points after the earlier ones, so hand-offs join up.
+  function buildSel(p) {
+    const pts = []; let last = -Infinity;
+    for (const tr of p.trs) { for (const q of tr.points) if (q[0] > last) pts.push(q); last = Math.max(last, tr.points[tr.points.length - 1][0]); }
+    const route = { points: pts }, ticks = [];
+    for (let s = Math.ceil(p.start / 10) * 10; s <= p.end; s += 10) { const q = at(route, s); if (q) ticks.push([s, q[0], q[1], q[2]]); }
+    return { key: p.key, ids: p.set, linkIds: new Set(p.lks.map(l => l.id)), route, ticks, start: p.start, end: p.end, info: p };
+  }
+  function renderPeople(keep) {
+    people = paths.map(personInfo).filter(Boolean);
+    const found = keep && people.find(p => p.ids.includes(keep));
+    sel = found ? buildSel(found) : null;
+    if (!sel) follow = false;
+    syncFollow();
+    const ul = $('site-map-people');
+    if (!people.length) { ul.replaceChildren(mk('li', links ? 'No person seen on more than one track.' : linkNote || 'Loading…', 'meta')); $('site-map-people-clear').hidden = true; return; }
+    $('site-map-people-clear').hidden = !sel;
+    ul.replaceChildren(...people.map((p, i) => {
+      const b = mk('button', `Person ${i + 1}: ${p.cams.join(' → ')}`); b.type = 'button';
+      b.className = p.manual ? 'manual' : 'auto';
+      b.setAttribute('aria-pressed', String(!!sel && sel.key === p.key));
+      b.dataset.person = p.key;
+      const n = p.lks.length;
+      b.append(mk('span', `${fmt(p.start)}–${fmt(p.end)} · ${n} hand-off${n === 1 ? '' : 's'}`, 'meta'), mk('span', p.manual ? 'linked by reviewer' : PATH_TEXT, 'meta safe'));
+      b.addEventListener('click', () => selectPerson(sel && sel.key === p.key ? null : p));
+      const li = mk('li'); li.append(b); return li;
+    }));
+  }
+  function syncFollow() {
+    const b = $('site-map-follow');
+    b.disabled = !sel; b.setAttribute('aria-pressed', String(follow));
+  }
+  function selectPerson(p) {
+    sel = p ? buildSel(p) : null;
+    if (!sel) follow = false;
+    else { play(false); t = Math.min(duration, Math.max(0, sel.start)); status.textContent = `Person seen on ${[...new Set(p.cams)].join(', ')} selected, ${p.manual ? 'linked by reviewer' : PATH_TEXT}. Replay moved to ${fmt(sel.start)}.`; }
+    renderPeople(sel && sel.key);
+    if (gl) updateSel3d();
+    redraw();
+  }
+  function setFollow(on) {
+    follow = on && !!sel; syncFollow();
+    if (sel) status.textContent = follow ? 'Following the selected person: the view stays centred on them.' : 'Follow off.';
+    redraw();
+  }
+  $('site-map-follow').addEventListener('click', () => setFollow(!follow));
+  $('site-map-people-clear').addEventListener('click', () => { selectPerson(null); });
+
   // ---- track links ----
   async function loadLinks() {
-    links = null; corrections = []; stale = { count: 0, items: [] }; linkNote = '';
+    links = null; paths = []; corrections = []; stale = { count: 0, items: [] }; linkNote = '';
     try {
       const res = await fetch(`/api/site-map/${encodeURIComponent(slot)}/links`);
-      if (res.ok) { const j = await res.json(); links = j.links; corrections = j.corrections; stale = j.stale_corrections || stale; }
+      if (res.ok) { const j = await res.json(); links = j.links; paths = j.paths || []; corrections = j.corrections; stale = j.stale_corrections || stale; }
       else linkNote = res.status === 404 ? 'No track links: this slot has no track data.' : `Track links unavailable (HTTP ${res.status}).`;
     } catch { linkNote = 'Track links unavailable.'; }
     if (focusedLink && !(links || []).some(l => l.id === focusedLink)) focusedLink = null;
@@ -348,11 +514,11 @@ import * as THREE from 'three';
   async function linkAction(path, done, keep) {
     try {
       const j = await api('POST', `/api/site-map/${encodeURIComponent(slot)}/links/${path}`, path === 'merge' ? { a: pick[0], b: pick[1] } : undefined);
-      links = j.links; corrections = j.corrections; stale = j.stale_corrections || stale; linkNote = '';
+      links = j.links; paths = j.paths || []; corrections = j.corrections; stale = j.stale_corrections || stale; linkNote = '';
       status.textContent = done;
     } catch (err) { status.textContent = `Link change failed: ${err.message}`; return; }
     if (!links.some(l => l.id === focusedLink)) focusedLink = null;
-    renderLinks(); if (focusedLink) focusRow(focusedLink);
+    renderLinks(); renderPeople(sel && sel.key); if (focusedLink) focusRow(focusedLink);
     if (mode === '3d') fill3d();
     redraw();
   }
@@ -438,7 +604,9 @@ import * as THREE from 'three';
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(45, 1, 1, 3000);
     cam.up.set(0, 0, 1);
-    gl = { renderer, scene, cam, yaw: -Math.PI / 2, pitch: 0.9, dist: 150, target: new THREE.Vector3(), dots: new Map(), linkLabels: new Map(), dynamic: [] };
+    gl = { renderer, scene, cam, yaw: -Math.PI / 2, pitch: 0.9, dist: 150, target: new THREE.Vector3(), dots: new Map(), linkLabels: new Map(), linkObjs: new Map(), base: new THREE.Vector3(), sphere: new THREE.SphereGeometry(0.6, 10, 8), mats: {} };
+    const M = (c, o) => new THREE.MeshBasicMaterial(o ? { color: c, transparent: true, opacity: o } : { color: c });
+    Object.assign(gl.mats, { dot: M(0x222222), hot: M(0xa33a32), who: M(0x853b13), dim: M(0xaaaaaa, 0.35), route: new THREE.MeshBasicMaterial({ color: 0xa74e1d, side: THREE.DoubleSide, depthTest: false }), tick: M(0xffffff) });
     let drag = null;
     const el = renderer.domElement;
     el.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
@@ -464,6 +632,7 @@ import * as THREE from 'three';
   function fill3d() {
     build3d();
     const { scene } = gl;
+    scene.traverse(o => { if (o.geometry && o.geometry !== gl.sphere) o.geometry.dispose(); if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } });
     scene.clear();
     const [x0, y0, x1, y1] = data.bounds;
     const zs = data.cameras.filter(c => c.height_above_ground_m != null).map(c => c.center[2] - c.height_above_ground_m);
@@ -473,7 +642,7 @@ import * as THREE from 'three';
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
     plane.position.set((x0 + x1) / 2, (y0 + y1) / 2, gz); scene.add(plane);
     const xs = data.cameras.map(c => c.center[0]), ys = data.cameras.map(c => c.center[1]);
-    gl.target.set((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, gz);
+    gl.base.set((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, gz); gl.target = gl.base.clone();
     gl.dist = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.1 + 80;
     for (const cam of data.cameras) {
       const poly = new THREE.Shape(cam.fov.map(p => new THREE.Vector2(p[0], p[1])));
@@ -493,11 +662,22 @@ import * as THREE from 'three';
         ? new THREE.LineBasicMaterial({ color: 0xa33a32 }) : new THREE.LineDashedMaterial({ color: 0x777777, dashSize: 1, gapSize: 1 }));
       line.computeLineDistances(); scene.add(line);
     }
-    gl.dots.clear(); gl.linkLabels.clear();
+    gl.dots.clear(); gl.linkLabels.clear(); gl.linkObjs.clear();
+    const hotLb = label('⚠ candidate', 180);  // one texture shared by every candidate label
     for (const tr of data.tracks) {
-      const d = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0x222222 }));
-      const lb = label('⚠ candidate', 180); lb.visible = false; d.userData.lb = lb; scene.add(d, lb); gl.dots.set(tr.id, d);
+      const d = new THREE.Mesh(gl.sphere, gl.mats.dot);
+      const lb = new THREE.Sprite(hotLb.material); lb.scale.copy(hotLb.scale); lb.renderOrder = 10; lb.visible = false; d.userData.lb = lb; scene.add(d, lb); gl.dots.set(tr.id, d);
     }
+    // Trails: one line-segment object for all tracks, vertex colours fading to the ground colour.
+    const nSeg = data.tracks.length * TRAIL_N * 2 * 3;
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nSeg), 3));
+    tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nSeg), 3));
+    gl.trail = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true }));
+    gl.trail.frustumCulled = false; scene.add(gl.trail);
+    gl.who = new THREE.Mesh(new THREE.RingGeometry(2, 2.8, 24), new THREE.MeshBasicMaterial({ color: 0xa74e1d, side: THREE.DoubleSide, depthTest: false }));
+    gl.who.visible = false; gl.who.renderOrder = 9; scene.add(gl.who);
+    gl.routeGroup = new THREE.Group(); scene.add(gl.routeGroup);
     for (const l of links || []) {
       const ends = linkEnds(l);
       if (!ends) continue;
@@ -510,13 +690,35 @@ import * as THREE from 'three';
       cap.position.copy(pts[1]); scene.add(cap);
       const lb = label(man ? MANUAL_TEXT : 'auto-linked, unreviewed', 320);
       lb.position.set((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2, pts[0].z + 9); lb.visible = false;
-      scene.add(lb); gl.linkLabels.set(l.id, lb);
+      scene.add(lb); gl.linkLabels.set(l.id, lb); gl.linkObjs.set(l.id, { line, cap, mat: line.material, capMat: cap.material });
     }
+    updateSel3d();
+  }
+
+  // Selection changes in 3D: dim other links, rebuild the route ribbon and tick markers.
+  function updateSel3d() {
+    if (!gl || !gl.routeGroup) return;
+    const dimLine = new THREE.LineBasicMaterial({ color: 0x2b6487, transparent: true, opacity: 0.15 });
+    for (const [id, o] of gl.linkObjs) { const off = sel && !sel.linkIds.has(id); o.line.material = off ? dimLine : o.mat; o.cap.material = off ? gl.mats.dim : o.capMat; }
+    for (const c of [...gl.routeGroup.children]) { gl.routeGroup.remove(c); if (c.geometry && c.geometry !== gl.sphere) c.geometry.dispose(); }
+    if (!sel) return;
+    const P = sel.route.points, pos = [], idx = [], w = 0.7, z = (gl.gz || 0) + 1.2;
+    P.forEach((q, i) => {  // flat ribbon on the ground: two vertices per point, offset sideways
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+      let dx = b[1] - a[1], dy = b[2] - a[2]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      pos.push(q[1] - dy * w, q[2] + dx * w, z, q[1] + dy * w, q[2] - dx * w, z);
+      if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const ribbon = new THREE.Mesh(g, gl.mats.route); ribbon.renderOrder = 5; gl.routeGroup.add(ribbon);
+    for (const [, x, y] of sel.ticks) { const m = new THREE.Mesh(gl.sphere, gl.mats.tick); m.scale.setScalar(1.1); m.position.set(x, y, z + 0.3); m.renderOrder = 6; gl.routeGroup.add(m); }
   }
 
   function render3d() {
     if (!gl) return;
     const { renderer, scene, cam, target } = gl;
+    const me = whoPos();
+    target.copy(follow && me ? target.set(me[0], me[1], gl.gz) : gl.base);  // Follow keeps the selected person at the centre
     const w = el3.clientWidth, h = el3.clientHeight || w;
     if (!w) return;
     renderer.setSize(w, h, false);
@@ -525,15 +727,30 @@ import * as THREE from 'three';
     cam.lookAt(target);
     const hot = new Set(activeEvents().map(e => e.track_id));
     for (const [id, lb] of gl.linkLabels) lb.visible = id === focusedLink;
+    const tp = gl.trail.geometry.attributes.position.array, tc = gl.trail.geometry.attributes.color.array, steps = reduced.matches ? 1 : TRAIL_N;
+    let n = 0;
+    const bg = [0xf1, 0xed, 0xe5].map(v => v / 255), fg = [0x22, 0x22, 0x22].map(v => v / 255);
     for (const tr of data.tracks) {
-      const d = gl.dots.get(tr.id), p = at(tr, t);
+      const d = gl.dots.get(tr.id), p = at(tr, t), inSel = !sel || sel.ids.has(tr.id);
       d.visible = !!p; d.userData.lb.visible = false;
       if (!p) continue;
       d.position.set(p[0], p[1], p[2] + 0.6);
       d.scale.setScalar(hot.has(tr.id) ? 2.2 : pick.includes(tr.id) ? 1.8 : 1);
       d.userData.lb.visible = hot.has(tr.id); d.userData.lb.position.set(p[0] + 14, p[1] - 6, p[2] + 1);
-      d.material.color.set(hot.has(tr.id) ? 0xa33a32 : 0x222222);
+      d.material = hot.has(tr.id) ? gl.mats.hot : !inSel ? gl.mats.dim : sel ? gl.mats.who : gl.mats.dot;
+      const t0 = tr.points[0][0];
+      let a = at(tr, Math.max(t0, t - TRAIL_S));
+      for (let k = 1; k <= steps && a; k++) {
+        const b = at(tr, Math.max(t0, t - TRAIL_S * (1 - k / steps)));
+        const f = (steps === 1 ? 0.45 : 0.08 + 0.5 * k / steps) * (inSel ? 1 : 0.3);
+        for (const q of [a, b]) { tp.set([q[0], q[1], q[2] + 0.5], n * 3); tc.set([0, 1, 2].map(j => bg[j] + (fg[j] - bg[j]) * f), n * 3); n++; }
+        a = b;
+      }
     }
+    gl.trail.geometry.setDrawRange(0, n);
+    gl.trail.geometry.attributes.position.needsUpdate = gl.trail.geometry.attributes.color.needsUpdate = true;
+    gl.who.visible = !!me;
+    if (me) gl.who.position.set(me[0], me[1], gl.gz + 1.5);
     renderer.render(scene, cam);
   }
 
@@ -571,7 +788,9 @@ import * as THREE from 'three';
     if (!playing) return;
     t += (now - last) / 1000 * Number($('site-map-speed').value); last = now;
     if (t >= duration) { t = duration; play(false); }
+    const t0 = performance.now();
     redraw();
+    if (window.__siteMapPerf) window.__siteMapPerf.push(performance.now() - t0);  // test hook: per-frame draw cost in ms
     if (playing) requestAnimationFrame(tick);
   }
   playBtn.addEventListener('click', () => { if (t >= duration) t = 0; play(!playing); });
@@ -587,6 +806,7 @@ import * as THREE from 'three';
     if (k === 's' && inLinks && focusedLink) { const l = links.find(x => x.id === focusedLink); if (l) linkAction(`${l.id}/split`, `Link split: track ${l.a} and track ${l.b} are no longer linked.`); return; }
     if (k === 'u' && inLinks && focusedLink) { if (canUndo(focusedLink)) linkAction(`${focusedLink}/undo`, 'Correction undone.'); else status.textContent = 'No correction to undo on this link.'; return; }
     if (k === 'm') { mergePicked(); return; }
+    if (k === 'f' && sel) { setFollow(!follow); return; }
     if (e.key.toLowerCase() === 't') setMode(mode === '2d' ? '3d' : '2d');
     else if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); if (t >= duration) t = 0; play(!playing); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && tag !== 'INPUT') setTime(t + (e.key === 'ArrowRight' ? 5 : -5));
@@ -598,7 +818,8 @@ import * as THREE from 'three';
     const res = await fetch(`/api/site-map/${encodeURIComponent(name)}`);
     if (!res.ok) { status.textContent = `Slot ${name} is not available (HTTP ${res.status}).`; return; }
     data = await res.json();
-    selected = null; pick = [];
+    selected = null; pick = []; byId = new Map(data.tracks.map(x => [x.id, x]));
+    const keepSel = keepTime && sel && sel.key; sel = null; follow = false; syncFollow();
     duration = Math.max(0, ...data.tracks.flatMap(tr => tr.points.map(p => p[0])));
     t = keepTime ? Math.min(t, duration) : 0;
     play(false);
@@ -608,6 +829,7 @@ import * as THREE from 'three';
       + (duration ? '' : ' No track data for this slot yet, so replay is off.');
     await loadLinks();
     renderSide();
+    renderPeople(keepSel);
     if (mode === '3d') fill3d();
     redraw();
   }
