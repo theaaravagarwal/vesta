@@ -92,10 +92,32 @@
     parent.insertBefore(image,before);
     return image;
   }
+  // Privacy: campus footage is blurred full-frame by CSS ([data-privacy-blur]) until a reviewer opts in per surface.
+  // The choice lives only in this page session (no storage), so a reload blurs again.
+  function guardPrivacy(node) {
+    if(node.dataset.privacyGuarded)return;
+    node.dataset.privacyGuarded='1';
+    node.setAttribute('data-privacy-blur','');
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='privacy-reveal';
+    button.textContent='Show unblurred (reviewer)';
+    button.setAttribute('aria-pressed','false');
+    button.addEventListener('click',()=>{
+      const open=node.toggleAttribute('data-unblurred');
+      button.setAttribute('aria-pressed',String(open));
+    });
+    node.before(button);
+    const sync=()=>{ button.hidden=node.hidden; };
+    sync();
+    new MutationObserver(sync).observe(node,{attributes:true,attributeFilter:['hidden']});
+  }
   const monitorFrame=createRemoteFrame('monitor-frame','Latest available camera frame',q('#monitor-preview'),q('#monitor-frame-empty'));
   const setupReferenceFrame=createRemoteFrame('setup-reference-frame','Available reference frame for calibration',q('#line-drawer'),q('#line-drawer-svg'));
   const monitorFrameEmpty=q('#monitor-frame-empty'),
   setupReferenceEmpty=q('#setup-reference-empty');
+  [monitorFrame,setupReferenceFrame].forEach(guardPrivacy);
+  document.querySelectorAll('[data-privacy-blur]').forEach(guardPrivacy);
   monitorFrame.addEventListener('error',()=>{
     monitorFrame.hidden=true;
     monitorFrameEmpty.hidden=false;

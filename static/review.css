@@ -1507,3 +1507,11 @@ dd {
 .live-view { margin-top: 14px; }
 .live-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .live-head h3 { margin: 0; font-size: 14px; }
+
+/* Privacy: campus footage stays fully blurred until a reviewer opts in per surface (page session only). */
+[data-privacy-blur]:not([data-unblurred]) { filter: blur(max(28px, 4vw)) brightness(.7); }
+.monitor-preview, .video-frame, .privacy-stage, .annotator, .line-drawer { position: relative; overflow: hidden; }
+.privacy-reveal { position: absolute; top: 8px; right: 8px; z-index: 5; min-height: 32px; padding: 0 10px; border: 1px solid #6c706a; border-radius: 7px; background: #20221f; color: #fffdfa; font-weight: 600; font-size: 12px; cursor: pointer; }
+.privacy-reveal[aria-pressed="true"] { border-color: #f2b27e; }
+.privacy-reveal:focus-visible { outline: 2px solid #8dc0d9; outline-offset: 2px; }
+.privacy-reveal[hidden] { display: none; }

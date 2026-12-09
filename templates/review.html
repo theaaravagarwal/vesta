@@ -40,7 +40,7 @@
             <div class="monitor-preview" id="monitor-preview"><p id="monitor-frame-empty">Camera state is not available.</p></div>
             <div class="live-view" id="live-view" hidden>
               <div class="live-head"><h3 id="live-view-label">Live view (low frame rate, may lag a few seconds)</h3><button type="button" class="button secondary" id="live-toggle">Pause live view</button></div>
-              <div class="monitor-preview"><img id="live-img" alt="Live camera view" hidden><p id="live-status" role="status">Live view is off.</p></div>
+              <div class="monitor-preview"><img id="live-img" data-privacy-blur alt="Live camera view" hidden><p id="live-status" role="status">Live view is off.</p></div>
             </div>
             <dl class="monitor-facts">
               <div>
@@ -147,7 +147,7 @@
               <p class="job-error" id="job-error" hidden></p>
             </section>
             <div class="video-frame">
-              <video id="source-video" controls preload="metadata" playsinline></video>
+              <video id="source-video" data-privacy-blur controls controlsList="nofullscreen noremoteplayback" disablePictureInPicture preload="metadata" playsinline></video>
               <div id="video-unavailable" class="video-unavailable" hidden>
                 <p>Source video is unavailable.</p>
                 <span id="video-unavailable-detail"></span>
@@ -187,7 +187,7 @@
             <div class="scene-empty" id="scene-empty">Scene context is advisory. It does not establish that a boundary was crossed.</div>
             <div id="scene-editor" hidden>
               <div class="annotator">
-                <img id="scene-frame" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='%23171a18'/%3E%3C/svg%3E" alt="Representative video frame for drawing scene regions" /><svg id="scene-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-label="Scene region editor"></svg>
+                <img id="scene-frame" data-privacy-blur src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='%23171a18'/%3E%3C/svg%3E" alt="Representative video frame for drawing scene regions" /><svg id="scene-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-label="Scene region editor"></svg>
                 <div id="scene-handles" class="scene-handles"></div>
               </div>
               <div class="scene-toolbar"><button id="suggest-scene" class="button secondary" type="button">Suggest regions</button><button id="new-region" class="button secondary" type="button">Add region</button><button id="redraw-region" class="button secondary" type="button" disabled>Redraw</button></div>
@@ -272,7 +272,7 @@
             <section class="webcam-panel test-card" aria-labelledby="webcam-heading">
               <h2 id="webcam-heading">Test this device's camera</h2>
               <p>This browser requests this device's camera only, with audio off. The recorded clip is uploaded for analysis only after you choose Analyze recording; no analysis computer's camera is opened.</p>
-              <video id="webcam-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Webcam preview"></video>
+              <!-- Reviewer's own device camera, not campus footage: intentionally not blurred. --><video id="webcam-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Webcam preview"></video>
               <div class="webcam-actions">
                 <button class="button secondary" id="webcam-open" type="button">Open this device's camera</button><button class="button secondary" id="webcam-close" type="button" hidden>Close camera</button><button class="button primary" id="webcam-record" type="button" hidden>Record</button><button class="button secondary" id="webcam-stop" type="button" hidden>Stop</button
                 ><button class="button primary" id="webcam-analyze" type="button" hidden>Analyze recording</button>
@@ -282,7 +282,7 @@
             <section class="camera-monitor-panel test-card" aria-labelledby="camera-monitor-heading">
               <h2 id="camera-monitor-heading">Monitor this device's camera</h2>
               <p>With your consent, this browser sends short video-only chunks from this device to Vesta for remote analysis. Capture never starts on page load or on an analysis computer.</p>
-              <video id="camera-monitor-preview" class="webcam-preview" autoplay muted playsinline hidden aria-label="Continuous camera preview"></video>
+              <div class="privacy-stage"><video id="camera-monitor-preview" data-privacy-blur class="webcam-preview" autoplay muted playsinline hidden controlsList="nofullscreen" disablePictureInPicture aria-label="Continuous camera preview"></video></div>
               <div class="webcam-actions"><button class="button primary" id="camera-monitor-start" type="button">Start monitoring this device</button><button class="button danger ghost" id="camera-monitor-stop" type="button" hidden>Stop monitoring</button></div>
               <p class="webcam-status" id="camera-monitor-status" role="status">This device's camera is off. Start monitoring this device to request camera access. Camera capture requires HTTPS, including the private Tailscale dashboard address, or localhost.</p>
             </section>

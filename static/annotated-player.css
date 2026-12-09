@@ -3,4 +3,6 @@
 
 .annotated-video{width:100%;display:block}
 
-.annotated-player__blur{position:absolute;pointer-events:none;overflow:hidden}.annotated-player__head-blur{position:absolute;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(23,26,24,.35)}@supports not (backdrop-filter:blur(1px)){.annotated-player__head-blur{background:#171a18}}
+/* Privacy default: the whole video is blurred until annotated-player.js sets data-privacy="clear" for a moment with current data. */
+[data-annotated-player]{overflow:hidden}[data-annotated-player]:not([data-privacy=clear]) video{filter:blur(max(28px,4vw)) brightness(.7)}.annotated-player__media{overflow:hidden}.annotated-player__badge{position:absolute;left:8px;bottom:8px;margin:0;padding:3px 8px;border-radius:4px;background:#171a18;color:#fff1d6;font-size:12px;pointer-events:none}.annotated-player__badge[hidden]{display:none}
+.annotated-player__blur{position:absolute;pointer-events:none;overflow:hidden}.annotated-player__head-blur{position:absolute;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(23,26,24,.55)}@supports not (backdrop-filter:blur(1px)){.annotated-player__head-blur{background:#171a18}}

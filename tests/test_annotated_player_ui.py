@@ -44,6 +44,18 @@ class AnnotatedPlayerUiTests(unittest.TestCase):
         )
         self.assertEqual([len(segment) for segment in result], [2])
 
+    def test_blur_plan_fails_closed(self):
+        result = self.node(
+            "const p=require('./static/annotated-player.js');const b=[.1,.1,.2,.4];"
+            "const f=[{t:1,tracks:[{id:1,box:b}]},{t:1.1,tracks:[]}];"
+            "const r=t=>{const x=p.blurPlan(f,t);return [x.full,x.tracks.length,x.held]};"
+            "console.log(JSON.stringify([r(.5),r(1.05),r(1.1),r(1.4),r(2.05),r(2.2),r(5),p.blurPlan([],1).full]));"
+        )
+        self.assertEqual(
+            result,
+            [[True, 0, False], [False, 1, False], [False, 1, True], [False, 1, True], [True, 0, False], [True, 0, False], [True, 0, False], True],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

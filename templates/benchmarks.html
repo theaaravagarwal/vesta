@@ -42,7 +42,7 @@
         </div>
         <figure class="benchmark-video">
           <div class="benchmark-video-stage" data-annotated-player{% if hero.annotation_file %} data-annotations-url="/benchmarks/annotations.json"{% endif %} data-annotated-player-mode="demo">
-            <video controls preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=hero.video_asset) }}">
+            <video controls controlsList="nofullscreen noremoteplayback" disablePictureInPicture preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=hero.video_asset) }}">
               Your browser does not support embedded video. Use the source link to review the dataset.
             </video>
           </div>
@@ -53,7 +53,7 @@
       {% if report.comparison %}
       <section class="benchmark-hero benchmark-comparison" aria-labelledby="comparison-title">
         <div class="hero-copy"><h2 id="comparison-title">{{ report.comparison.title }}</h2><p>{{ report.comparison.description }}</p><p class="benchmark-note">Known miss: this reviewed example contains an expected crossing without a detected event.</p></div>
-        <figure class="benchmark-video"><div class="benchmark-video-stage" data-annotated-player data-annotations-url="/benchmarks/comparison/annotations.json" data-annotated-player-mode="inspector"><video controls preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=report.comparison.video_asset) }}">Your browser does not support embedded video.</video></div><figcaption>Inspector view shows the reviewed expected marker and preserves the missed outcome.</figcaption></figure>
+        <figure class="benchmark-video"><div class="benchmark-video-stage" data-annotated-player data-annotations-url="/benchmarks/comparison/annotations.json" data-annotated-player-mode="inspector"><video controls controlsList="nofullscreen noremoteplayback" disablePictureInPicture preload="metadata" playsinline src="{{ url_for('benchmark_showcase.media', asset_id=report.comparison.video_asset) }}">Your browser does not support embedded video.</video></div><figcaption>Inspector view shows the reviewed expected marker and preserves the missed outcome.</figcaption></figure>
       </section>
       {% endif %}
 
