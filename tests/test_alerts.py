@@ -266,6 +266,18 @@ class AlertTests(unittest.TestCase):
         sender.drain_once(NOW + timedelta(minutes=6))
         self.assertEqual(self.store.one("SELECT count(*) FROM outbox WHERE kind='camera_stale'")[0], 2)
 
+    def test_tamper_notice_bypasses_cooldown_and_pause(self):
+        _, sender = self.configured()
+        self.boundary_event("e1", paused=1)
+        self.store.insert("outbox", {"id": "t1", "event_id": f"tamper:{CAM}:1", "created_at": "2026-12-08T11:59:30Z",
+                                     "status": "pending_integration", "action": "camera_tamper",
+                                     "kind": "camera_tamper", "camera_id": CAM})
+        sender.drain_once(NOW)
+        self.assertEqual(self.store.one("SELECT status FROM outbox WHERE id='t1'")[0], "sent")
+        request = [r for r in FakeNtfy.received if r["headers"]["Title"] == "Vesta: camera view needs review"][0]
+        self.assertEqual(request["body"], f"{CAM}: camera view may be obstructed or moved; needs review.")
+        self.assert_safe(request)
+
     def test_stopped_camera_is_not_reported_stale(self):
         _, sender = self.configured()
         self.store.boundary_status(CAM, state="stopped")

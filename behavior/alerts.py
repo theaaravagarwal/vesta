@@ -161,6 +161,10 @@ class AlertSender:
             title, priority, tags = "Vesta: camera not reporting", "default", "vesta,camera-not-reporting"
             body = f"{camera} has not reported{silent}. Live monitoring and alerts for this camera are paused."
             click = f"{self.origin}/review?workspace=monitor&camera={quote(str(camera))}" if self.origin else None
+        elif row["kind"] == "camera_tamper":
+            title, priority, tags = "Vesta: camera view needs review", "default", "vesta,camera-view"
+            body = f"{camera}: camera view may be obstructed or moved; needs review."
+            click = f"{self.origin}/review?workspace=monitor&camera={quote(str(camera))}" if self.origin else None
         elif row["attempts"]:
             if row["review_status"] and row["review_status"] != "unreviewed":
                 self._update(row["id"], status="suppressed", last_error="already reviewed")

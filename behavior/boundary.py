@@ -14,6 +14,7 @@ import re
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,7 @@ from urllib.parse import urlsplit
 from .capture import validate_camera_id
 from .live import LivePublisher
 from .replay_source import ReplayCapture, ReplayRegistry
+from .tamper import TamperMonitor, enabled as tamper_enabled
 
 # Must be set before OpenCV's FFmpeg backend is imported. It keeps native
 # connection diagnostics out of service stderr, where an RTSP URL can embed a
@@ -729,6 +731,9 @@ class BoundaryCollectorService:
                                    source_provenance=replay_provenance or {}, metrics=metrics)
         engine = CrossingEngine(lines, stitch_s=_env_float("BEHAVIOR_CROSSING_STITCH_S", 0.0),
                                 stitch_dist=_env_float("BEHAVIOR_CROSSING_STITCH_DIST", 0.1))
+        # Live cameras only: replay and supervised tests must never page a phone.
+        tamper_monitor = TamperMonitor() if tamper_enabled() and not is_replay and not test_session else None
+        tamper_interval_s, last_tamper_check = _env_float("BEHAVIOR_TAMPER_INTERVAL_S", 5.0), 0.0
         pre: deque[bytes] = deque(maxlen=self.pre_frames)
         pre_media_timestamps: deque[float | None] = deque(maxlen=self.pre_frames)
         pending: list[_PendingCrossing] = []
@@ -916,6 +921,15 @@ class BoundaryCollectorService:
                 sequence += 1
                 metrics["frames_read"] = sequence
                 self.live.publish(camera_id, frame)  # rate-limited, watched-only, never raises
+                if tamper_monitor is not None and now - last_tamper_check >= tamper_interval_s:
+                    last_tamper_check = now
+                    if tamper_monitor.update(self._cv2().cvtColor(frame, self._cv2().COLOR_BGR2GRAY)):
+                        # One row per episode; delivered like camera_stale (no cooldown/pause rules).
+                        self.store.insert("outbox", {
+                            "id": uuid.uuid4().hex, "event_id": f"tamper:{camera_id}:{uuid.uuid4().hex}",
+                            "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            "status": "pending_integration", "action": "camera_tamper",
+                            "kind": "camera_tamper", "camera_id": camera_id}, or_ignore=True)
                 metrics["media_timestamp_s"] = media_timestamp_s
                 if is_replay and metrics["replay_source_epoch_s"] is None and source_observed_at_s is not None and media_timestamp_s is not None:
                     # This is the reader's frame-origin epoch, captured before
