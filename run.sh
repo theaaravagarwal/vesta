@@ -5,6 +5,8 @@ PORT="${PORT:-33263}"
 SLOT="${SLOT:-2018-03-11.16-20-00}"
 ROOT="${BEHAVIOR_SITE_MAP_ROOT:-runtime/meva}"
 MODEL="person-detect/yolo26s.pt"
+# The 13 usable outdoor cameras (about 2 GB). Override with CAMERAS=G336,G341,G436 for the small 3-camera set.
+CAMERAS="${CAMERAS:-G300,G301,G328,G336,G339,G340,G341,G424,G436,G505,G506,G509,G638}"
 URL="http://127.0.0.1:${PORT}/site-map"
 # Local development binds loopback only. Production enables Tailscale auth instead.
 export VESTA_DEV_NO_AUTH="${VESTA_DEV_NO_AUTH:-1}"
@@ -16,12 +18,23 @@ fi
 
 uv sync --quiet --frozen --extra host
 
-if [ ! -f "$ROOT/slots/$SLOT/slot.json" ]; then
-  echo "Fetching MEVA slot $SLOT (about 540 MB, first run only)."
-  uv run --frozen python -m evaluation.meva_slot --slot "$SLOT" --cameras G336,G341,G436 --root "$ROOT"
+# The fetcher skips files that already exist, so an older 3-camera download is reused and only topped up.
+need_fetch=0
+[ -f "$ROOT/slots/$SLOT/slot.json" ] || need_fetch=1
+for cam in ${CAMERAS//,/ }; do
+  grep -q "\"$cam\"" "$ROOT/slots/$SLOT/slot.json" 2>/dev/null || need_fetch=1
+done
+if [ "$need_fetch" = 1 ]; then
+  echo "Fetching MEVA slot $SLOT cameras $CAMERAS (about 2 GB for the full set, first run only)."
+  uv run --frozen python -m evaluation.meva_slot --slot "$SLOT" --cameras "$CAMERAS" --root "$ROOT"
 fi
 
-if [ ! -f "$ROOT/slots/$SLOT/tracks.json" ]; then
+need_tracks=0
+[ -f "$ROOT/slots/$SLOT/tracks.json" ] || need_tracks=1
+for cam in ${CAMERAS//,/ }; do
+  grep -q "\"$cam\":{" "$ROOT/slots/$SLOT/tracks.json" 2>/dev/null || need_tracks=1
+done
+if [ "$need_tracks" = 1 ]; then
   if [ ! -f "$MODEL" ]; then
     echo "Skipping tracks: $MODEL is missing. The map works without tracks."
   else

@@ -188,6 +188,7 @@ def build_tracks(root: Path, slot: str, stride: int, allow_clock_mismatch: bool 
         t0 = time.time()
         frames = track_saved_video(path, dur, lambda: False, lambda pct: None)
         by_id: dict[str, list] = {}
+        box_by_id: dict[str, list] = {}
         for fr in frames:
             for ob in fr["tracks"]:
                 gp = ground_point({"normalized_box": ob["box"]})
@@ -196,16 +197,31 @@ def build_tracks(root: Path, slot: str, stride: int, allow_clock_mismatch: bool 
                 g = image_to_ground(cam, gp[0] * w, gp[1] * h, grid, MAX_RANGE_M)
                 if g is not None:
                     by_id.setdefault(ob["id"], []).append([round(off + fr["t"], 2), *[round(float(v), 2) for v in g]])
+                    box_by_id.setdefault(ob["id"], []).append([round(v, 3) for v in ob["box"]])
         n = 0
         for ident, pts in by_id.items():
-            pts = pts[::stride]
-            if len(pts) >= 3:
-                tracks.append({"id": f"{c['camera']}:{ident}", "camera": c["camera"], "points": pts})
+            pts, boxes = pts[::stride], box_by_id[ident][::stride]
+            if len(pts) >= 3:  # "boxes": optional normalized x0,y0,x1,y1 per point, parallel to "points"
+                tracks.append({"id": f"{c['camera']}:{ident}", "camera": c["camera"], "points": pts, "boxes": boxes})
                 n += len(pts)
         runtime[c["camera"]] = {"seconds": round(time.time() - t0), "tracks": sum(t["camera"] == c["camera"] for t in tracks),
                                 "points": n, "name_vs_table_start_s": [off, alt]}
         print(f"\n{c['camera']}: {runtime[c['camera']]}")
     return {"slot": slot, "clock": "seconds since slot start (local time)", "cameras": info, "tracks": tracks}, runtime
+
+
+def build_appearance(root: Path, slot: str, doc: dict, samples: int = 5) -> dict:
+    """{track_id: HSV histogram unit vector (list)} from up to `samples` boxes per track; {} without boxes."""
+    from behavior.site_links import appearance_vectors
+    sdir = root / "slots" / slot
+    clips = {c["camera"]: sdir / f"{c['clip']}.avi" for c in json.loads((sdir / "slot.json").read_text())["cameras"]}
+    req = {}
+    for t in doc["tracks"]:
+        if t.get("boxes"):
+            n, off = len(t["points"]), doc["cameras"][t["camera"]]["time_offset_s"]
+            req[t["id"]] = [(clips[t["camera"]], t["points"][i][0] - off, t["boxes"][i])
+                            for i in sorted({round(k * (n - 1) / (samples - 1)) for k in range(samples)})]
+    return {k: [round(float(x), 4) for x in v] for k, v in appearance_vectors(req).items()}
 
 
 def main():
@@ -218,6 +234,7 @@ def main():
     root = Path(a.root)
     out, runtime = build_tracks(root, a.slot, a.stride, a.allow_clock_mismatch)
     sdir = root / "slots" / a.slot
+    (sdir / "appearance.json").write_text(json.dumps(build_appearance(root, a.slot, out), separators=(",", ":")))
     (sdir / "tracks.json").write_text(json.dumps(out, separators=(",", ":")))
     gpx = root / "gps" / f"{a.slot}.gpx"
     err = {"slot": a.slot, "cross_view": cross_view_error(out["tracks"]),

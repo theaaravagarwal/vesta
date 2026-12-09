@@ -94,15 +94,38 @@ The cross-view check had no qualifying pairs in this slot. The stop rule (ship t
 
 Cross-camera links are proposed when:
 
-- a track ends and another starts within 30 s (`BEHAVIOR_LINK_MAX_GAP_S`), and the distance fits a handoff at up to 2 m/s (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0) plus 5 m slack, up to 60 m (`BEHAVIOR_LINK_MAX_HANDOFF_M`), or
+- a track ends and another starts within 15 s (`BEHAVIOR_LINK_MAX_GAP_S`, default 15), and the distance fits a handoff at up to 2 m/s (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0) plus 5 m slack, up to 60 m (`BEHAVIOR_LINK_MAX_HANDOFF_M`), or
 - two tracks overlap within 5 m (`BEHAVIOR_LINK_OVERLAP_M`, default 5.0).
 
-The shipped slot gives 8 handoff links and 0 overlap links. All 8 join G341 and G436 (gaps 4 to 23 s, distances 7.8 to 19.6 m); G336 is too far away to link.
+The 3-camera slot gave 8 handoff links, all between G341 and G436. Its only check was a nearest-logger proxy, which supported 1 of 8.
 
-Link correctness is unverified. As a weak proxy, each link's two tracks were matched to their nearest GPS logger (as in the ground error). Only 1 of 8 links has the same nearest logger on both sides within 10 m. The other 7 pair G341 tracks nearest logger G581 with G436 tracks nearest logger G583, so the proxy cannot confirm them. They may be two people walking together, or links to a different person. Nearest-neighbour matching is noisy, so this is not an accuracy figure.
+### 13-camera slot
+
+`run.sh` now fetches 13 outdoor cameras for the same slot (about 2 GB). 10 of them produced tracks: 120 tracks and 4,663 points (G638 30, G328 24, G336 14, G339 13, G341 11, G424 8, G436 8, G506 8, G300 2, G509 2). Ground error against GPS (nearest logger, within 10 m): 98 of 120 tracks matched, 3.18 m median, 7.15 m p90. G424 is the weak camera: 4 of 8 tracks matched, 9.8 m median. The cross-view check now has 30 qualifying pairs, 1.35 m median and 2.81 m p90 (selection excludes large errors, so this understates error).
+
+Automatic links: 20 (10 handoff, 10 overlap).
+
+`uv run python -m evaluation.site_links_eval --slot 2018-03-11.16-20-00 [--appearance]` scores them against the loggers and writes `link_eval.json`. A track is assigned to a logger only if its median distance to that logger is at most 5 m, the logger is within 8 m for at least 70% of the track's samples, and no second logger is within 1 m of that median (two people walking together stay unassigned). A link is supported if both tracks share a logger, contradicted if they have different loggers, and unknown if either track has none.
+
+| | Count |
+|---|---|
+| Links | 20 |
+| Supported | 7 |
+| Contradicted | 3 |
+| Unknown (a track has no logger) | 10 |
+| Precision (supported / decided) | 0.70 (7 of 10) |
+| Recall (link pairs the rules allow that were linked) | 0.33 (2 of 6) |
+| Tracks assigned to a logger | 57 of 120 |
+
+Caveats:
+
+- The truth covers only people who carried a logger. Half the links are unknown, so precision rests on 10 decided links. The interval is wide.
+- Recall counts only consecutive tracks of one logger on different cameras that the link rules would allow. There are 6 such pairs, 5 of them for logger G583. It says nothing about people without a logger.
+- Logger fixes are 10 s apart and MEVA does not publish their accuracy. Assignment and the 5 m and 8 m gates are my choices, not MEVA's.
+- The sample is one 5-minute slot at one site. It does not predict the campus.
+
+Appearance gating (HSV histograms from up to 5 boxes per track, `appearance.json`) did not help. Precision was 0.56, 0.63, 0.50 and 0.75 at similarity floors 0.5, 0.6, 0.7 and 0.8 (13, 15, 7 and 4 links, so the 0.8 figure rests on 4 links), and recall fell to 0 to 1 of 6. It is off by default. Set `BEHAVIOR_LINK_MIN_SIMILARITY` above 0 to turn it on.
 
 Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Each one records the SHA-256 of `tracks.json`. After tracks are rebuilt, or a track id disappears, a correction is reported as stale and is not applied. Undo appends to the correction history instead of deleting. The Track links panel lists active corrections with an Undo button (a split link has no row), and shows how many stale corrections are not applied. `by` is recorded from `Tailscale-User-Login` only when Tailscale access is enabled. Writes take a single-process lock. Links never carry identity.
-
-Appearance similarity has an HSV histogram helper, but nothing uses it yet. `tracks.json` has no boxes to sample from.
 
 Staff matching is a separate feature. See [face-allowlist.md](face-allowlist.md).
