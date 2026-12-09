@@ -1,0 +1,1108 @@
+{
+ "schema_version": 1,
+ "benchmark": "vesta-public-positives-v1",
+ "purpose": "Clips with visible climbing, break-in, tampering and other non-routine actions, many at night or in IR, for event recall. Positives only; pair with meva-hard-negatives-v2 for false alerts.",
+ "label_source": "Contact sheets (and 2 fps full-resolution frames for a re-checked subset) labeled under docs/context/labeling-guide.md v1 by two independent Haiku 5.5 labelers with Sonnet adjudication. Source-class hints (Fence_Climbing, DCSASS Burglary/Vandalism/Stealing chunks) were context only. Clips left uncertain, negative or unusable are excluded. Intervals come from sampled frames and are coarse (about one sheet step).",
+ "split_rule": "source video; every third group in sorted order is held out, chosen before any scoring",
+ "clips": [
+  {
+   "id": "dcsass-burglary001-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary001-x264.mp4",
+   "sha256": "c16996f5b22242377b13a7307180d4448411c589f71ebb5d8f29e2a5f223ddb3",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary001",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 60.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 8.0,
+     "end_s": 16.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 4 s apart (the burned-in timestamps step 4 s, matching step_s 4.0), so tile k = 4k s; the task text's 2 s is wrong. From tile 5 (20 s) to the end, one or two people walk through the debris and lift, carry or push display cases and boxes. Those are hard-negative carrying actions and do not "
+  },
+  {
+   "id": "dcsass-burglary004-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary004-x264.mp4",
+   "sha256": "052ee8b2233b82bf90891c5319d58a6aa4bafe9c701b9edb6473ea4a2fdbbc0a",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary004",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 3.0,
+     "end_s": 6.0
+    },
+    {
+     "action": "boundary_entry",
+     "start_s": 6.0,
+     "end_s": 9.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet step is 1 s with 15 tiles, matching duration_s 15 and the segment's step_s 1.0. The task's 2 s step is wrong. Both labelers misread the timing. Tiles 9-14 show people bending over and dragging or carrying a dark box-like object. That is carrying, not a qualifying action, and the hands are "
+  },
+  {
+   "id": "dcsass-burglary007-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary007-x264.mp4",
+   "sha256": "c3d565fa5ad7e7e016bc42a69470009e2aeb67748badd16739f0c52fd70e393a",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary007",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 7.0,
+     "end_s": 14.0
+    },
+    {
+     "action": "other_observable_event",
+     "start_s": 3.0,
+     "end_s": 11.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Both prior labelers read the truck as a bystander scene; it is a vehicle backing into the storefront with glass damage visible. Timing uses 1 s per tile (overlay 03:14:56 to 03:15:09 advances about 1 s per tile; the clip is 15 s with 15 tiles). Event times are approximate to 1 s. Artificial lighting"
+  },
+  {
+   "id": "dcsass-burglary009-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary009-x264.mp4",
+   "sha256": "0054c57f8a57abd9f2057f191d81986359620946f5ec19405c5cd8ace03711bf",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary009",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 9.0,
+     "end_s": 19.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Resolved the A/B disagreement from the sheet. The blue table is visibly overturned and loose items are strewn across the floor between 12 and 18 s, so this is not ordinary moving around. Contact between people (a fight) is not confirmed, and the label rests on the furniture being overturned. At 24-2"
+  },
+  {
+   "id": "dcsass-burglary011-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary011-x264.mp4",
+   "sha256": "ce235d2541857ab9b1d61e06c0211825d1fac9ac7de6007bb45f51cbee14d6ce",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary011",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 1.0,
+     "end_s": 8.0
+    },
+    {
+     "action": "boundary_entry",
+     "start_s": 10.0,
+     "end_s": 13.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "All 15 tiles checked. The guide's other_observable_event covers a concrete non-routine physical action, so the vehicle breach qualifies even though the actor is a vehicle. People pass through the wall breach in tiles 5-6, which fits boundary_entry. From about 14 s to 28 s, people walk around the deb"
+  },
+  {
+   "id": "dcsass-burglary013-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary013-x264.mp4",
+   "sha256": "beb42985309e56ad0b92c75522a4c1cf4b0c6c718c180bb6b9cac53001d14e71",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary013",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 16.0,
+     "end_s": 30.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Indoor, lit ATM lobby. The earlier uncertain labels came from tiles too small to judge motion, but the end state is clear: the left ATM goes from intact (tile 0) to a torn-open front with exposed interior (tile 14), with cables on the floor from about 16 s. Events start is approximate (cables first "
+  },
+  {
+   "id": "dcsass-burglary014-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary014-x264.mp4",
+   "sha256": "323226b56ca6fa404e6abc1a4a25ab52d5429807494a6b930b7f8c20a0144d82",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary014",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 25.0,
+     "end_s": 30.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles 0-11 (0-22 s) show only a few people standing near the van and door, plus a bright smoke or glare cloud at about 4-6 s and 14-16 s. No qualifying action there. From tile 12 on, a group converges and grapples with a person in the last two tiles, which I judge a fight (other_observable_event). R"
+  },
+  {
+   "id": "dcsass-burglary017-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary017-x264.mp4",
+   "sha256": "ce40abd833688136cb3944fa369dc8adf876423081ca125ac3d67b38022668c7",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary017",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 4.0,
+     "end_s": 8.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Indoor room with overhead lights on, grayscale, people clearly visible across the clip. Labeled as climbing based on body going onto the counter top at about 4-8 s. Start is 3-4 s-ish with some uncertainty; I used 4 s as the first frame showing the action. Hint window (8-60 s) only partly overlaps t"
+  },
+  {
+   "id": "dcsass-burglary018-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary018-x264.mp4",
+   "sha256": "3d2ce700360779d9474667146212bfbde08a788f2af044374124cf017ac33ddd",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary018",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "access_interaction",
+     "start_s": 0.0,
+     "end_s": 14.0
+    }
+   ],
+   "lighting": "ir",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Disagrees with labeler B: the person does not walk away in tiles 5-14. Position and arm reach toward the door are the same in every tile. The door is mostly cut off and the person is small, so confidence is moderate. Timestamps are the overlay clock: tiles run 01:21:14 to 01:21:21, which is about 7 "
+  },
+  {
+   "id": "dcsass-burglary022-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary022-x264.mp4",
+   "sha256": "5d85562acf4e964ddcb1107ac5b00612aa96675bdfb0912397697a005017fd61",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary022",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "access_interaction",
+     "start_s": 10.0,
+     "end_s": 29.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Fixed grayscale view of a closed door. A person enters at the left around 6-8 s and stays at the door through the end. The sustained, repeated contact at the handle and frame (10-29 s) fits access_interaction. Stills cannot confirm whether force was used. The 10-18 s part is lower confidence than 20"
+  },
+  {
+   "id": "dcsass-burglary026-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary026-x264.mp4",
+   "sha256": "7a3406c8ce80a662efc851cae14913de984ad505419f51da1df3743ee0232211",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary026",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "boundary_entry",
+     "start_s": 2.0,
+     "end_s": 10.0
+    },
+    {
+     "action": "climbing",
+     "start_s": 3.0,
+     "end_s": 9.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A. The contact sheet overlay timestamps and the segment metadata (step_s 1.0, 15 frames over 15 s) show 1 s spacing between tiles, not the 2 s in the task text, so I used clip times 0 to 14 s (tile k = k s). The 2 s spacing would put the last tile at 28 s, past the 15 s clip end. The hint's "
+  },
+  {
+   "id": "dcsass-burglary027-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary027-x264.mp4",
+   "sha256": "b227226889dff273d9e6989b1749a5950adb6f20fa1d0b2c9d81450843b804fd",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary027",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 45.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 3.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Sheet step is 3 s (15 tiles over 45 s), not 2 s. The car crash through the storefront is clear and qualifies as other_observable_event. Small figures appear near the breach and the car at about 15-21 s and again at about 30-36 s, but they are too small to show whether anyone climbs or passes through"
+  },
+  {
+   "id": "dcsass-burglary037-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary037-x264.mp4",
+   "sha256": "baee19b937218ef5419ee5c9391d5050d5993221cfb02d94544a1288b4a71ea9",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary037",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 4.0,
+     "end_s": 9.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Grayscale night CCTV. Tile 3 shows a clear vault over the counter, which supports labeler A and resolves labeler B's doubt. Later tiles (12-28 s) show routine hand-to-hand exchanges and a reach across the counter, which do not qualify. The burned-in clock is not exactly 2 s per tile, so the interval"
+  },
+  {
+   "id": "dcsass-burglary041-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary041-x264.mp4",
+   "sha256": "5c7e80523107d21d496ec1ee0275a94c5c84784f059ec27ebd90228d80d13dc0",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary041",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 7.0,
+     "end_s": 12.0
+    },
+    {
+     "action": "boundary_entry",
+     "start_s": 7.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 1 s apart, matching the burned-in timestamps and step_s 1.0. The 0-6 s tiles show an empty desk. The legs entering from above and crossing the counter at 7-12 s show a continuous climb over the partition. At 12-14 s a person is crouched at the desk and one arm is raised near a sign. That i"
+  },
+  {
+   "id": "dcsass-burglary046-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary046-x264.mp4",
+   "sha256": "57ed5e13faa661b91a3d266b8a25c654e966f10b17b114a45486ef4775407614",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary046",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 7.0,
+     "end_s": 20.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A. Daylight storefront camera. Several people enter and move through the glass entrance doors. The glass shows crack and shatter damage from about 10 s to 20 s. The act of breaking is not captured in any tile. Later tiles (about 22 to 28 s) show people moving near the doorway and a figure lo"
+  },
+  {
+   "id": "dcsass-burglary072-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary072-x264.mp4",
+   "sha256": "1a6487d3e1a7347a29e52c3edfedc75f4c5c1ae8a8174eb4f796162c8ee48ec0",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary072",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 26.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 4.0,
+     "end_s": 8.0
+    },
+    {
+     "action": "boundary_entry",
+     "start_s": 8.0,
+     "end_s": 11.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tile spacing is 1.733 s, so tile k is at about 1.733*k s. Tile 0 is black. The glass is intact in tile 1 and shattered by tile 4. Ramming and breaking the glass is a visible breaking of a fixture, so it qualifies as object_tampering. A figure enters through the broken wall at about 8.7-10.4 s. A sec"
+  },
+  {
+   "id": "dcsass-burglary074-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary074-x264.mp4",
+   "sha256": "5bef2e455f6d607a2a66f3f11612f6b20049d5d08cf1283e94d90bc3b34d3ec7",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary074",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 20.0,
+     "end_s": 30.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles 0-1 show an empty scene. People enter from the left at about 4 s and stand at the machines. The strongest evidence is the floor cable or chain and the crowd at the ATM base in the last tiles (20-28 s), so I labeled object_tampering. It is less certain in 16-20 s, where people only hunch at the"
+  },
+  {
+   "id": "dcsass-burglary080-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary080-x264.mp4",
+   "sha256": "3b5b0b98f01a1a3ec20148bf772366baf24b37e88913b78ab9daa6906ce32741",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary080",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 2.0,
+     "end_s": 4.0
+    },
+    {
+     "action": "object_tampering",
+     "start_s": 10.0,
+     "end_s": 14.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet has 15 tiles at 1 s per tile (duration 15 s, step 1 s), so tile k is clip second k, not 2*k. Labeler B's 20-28 s times are out of range for a 15 s clip. Labeler A noticed only the later action. The vehicle impact at 2-4 s is the clearest event: the ATM is knocked over between tiles 2 and 3"
+  },
+  {
+   "id": "dcsass-burglary084-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary084-x264.mp4",
+   "sha256": "d5728ccbeb0ca2410a400783ca46534da5fdb6b23eb23cd419f8e4eb090775f8",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary084",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 60.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 8.0,
+     "end_s": 33.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles 0-1 and 9-12 are empty. At tiles 13-14 (52-56 s) a hand or white object shows at the top right edge, possibly a second crossing, but it is too partial to label, so it is left out. Labeler A's 2 s step was wrong, because the sheet covers the full 60 s at 4 s per tile. B's start of 15 s was late"
+  },
+  {
+   "id": "dcsass-burglary094-x264",
+   "path": "datasets/positives/dcsass/dcsass-burglary094-x264.mp4",
+   "sha256": "854ea0534f651a5aec75c1f2750bb26c7df433c9e2de32a697bba4bf5663f8e4",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-burglary094",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 6.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 2.0,
+     "end_s": 4.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Used manifest step_s 0.4 (tile k = 0.4*k s, 6 s clip), not the 2 s in the task text. The 8-16 s hint is outside this clip. Tiles 0-5 show a person standing at the storefront counter. Tiles 7-9 show a sudden violent motion at the kiosk: an object displaced and a low extended leg. The person then runs"
+  },
+  {
+   "id": "dcsass-stealing006-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing006-x264.mp4",
+   "sha256": "942fc5d389be32a60e0d526dd9f5a1fed5fa8b250a16287026a6dc9434833f40",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing006",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 24.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 19.0,
+     "end_s": 24.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles 0-7 show a person sitting by the parked motorcycle and a second person seated on another motorbike, with passing traffic and nothing qualifying. Tiles 8-11 (about 13-18 s) show the seated person turning to the parked bike and crouching at it. Tiles 12-14 (about 19-24 s) show the forceful leg a"
+  },
+  {
+   "id": "dcsass-stealing010-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing010-x264.mp4",
+   "sha256": "6d8c75750990bd5865c797fefebcdd5e3eef65c167ee51baa35df51fd4ace23e",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing010",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "access_interaction",
+     "start_s": 4.0,
+     "end_s": 11.0
+    },
+    {
+     "action": "other_observable_event",
+     "start_s": 12.0,
+     "end_s": 14.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Used 1 s tiles (tile k = k s), matching step_s 1.0 and the 15 s duration. The car-door activity at 4-11 s is long and repeated enough to count as access_interaction, though the grayscale frames do not rule out looking inside. The 12-14 s contact is lower confidence, since the frames are too coarse t"
+  },
+  {
+   "id": "dcsass-stealing014-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing014-x264.mp4",
+   "sha256": "b9064af02d0b22e9f180c7349d548160dee638bf304d8b84ba766b50f5375240",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing014",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 45.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 6.0,
+     "end_s": 36.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Sheet steps 3 s per tile (overlay 18:05:04 to 18:05:46), so tile k = 3k s. Tiles cover 0-42 s. Calling this object_tampering is a moderate-confidence judgment. The repeated heavy wrenching and tilting of the bike goes beyond ordinary handling, but the frames are coarse and a lock or tool is not visi"
+  },
+  {
+   "id": "dcsass-stealing017-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing017-x264.mp4",
+   "sha256": "093e3f6ef20d9998eefd958c1b0eeb96e1d6e9161c0ee088bd599df49aaca5a2",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing017",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 7.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 1 s apart (overlay clock 10:24:31 to 10:24:45; step_s 1.0), so tile k = k s. From about 3 s, several people gather at the front of the car. At 7-9 s a person in red leans over the bonnet. I could not tell whether they climbed on, so no climbing event is reported. The scuffle at 7-12 s is t"
+  },
+  {
+   "id": "dcsass-stealing080-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing080-x264.mp4",
+   "sha256": "65e85c96797f1c4e28bd5eaa40fe30d802c7be547de915ea15beb6b0b0b32424",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing080",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 10.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet is 15 tiles at 1 s spacing (step_s 1.0, duration 15 s), not 2 s. Tiles 0-14: two or three people walk to and stay at the rear of a parked white SUV. That is loading or standing at a vehicle, a hard negative on its own. No striking, prying, climbing, or door or window access is visible. The"
+  },
+  {
+   "id": "dcsass-stealing083-x264",
+   "path": "datasets/positives/dcsass/dcsass-stealing083-x264.mp4",
+   "sha256": "fe7d2bb0b58dcec8f06e2690860e78733ceb30b8a0a52178085cfbeed1e736d6",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-stealing083",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 48.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 41.0,
+     "end_s": 48.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet uses 3.2 s steps (tile k = 3.2*k s), not 2 s. The objects at the gate are parked motorcycles, not chairs. Tiles 0-12 (0-38.4 s): one person stands or moves beside the open gate and the parked motorcycles. The gate stays open and unchanged, and no climbing or forceful gate interaction is vi"
+  },
+  {
+   "id": "dcsass-vandalism002-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism002-x264.mp4",
+   "sha256": "8b6fda3b5c929e1fe7dcdd2f2610363be2d0588ae1165724993bfc34524f00fa",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism002",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 1.0,
+     "end_s": 4.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 1 s apart (clock 2:16:05 to 2:16:19), not 2 s. I agree with B and resolved A's doubt. A person on the ground with a second person over them, arms raised, qualifies as a fall or fight even if I cannot say which. Tiles 5-15 show one or two figures walking or bending near the rack and pad, wi"
+  },
+  {
+   "id": "dcsass-vandalism004-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism004-x264.mp4",
+   "sha256": "7f9492d7a06a27ecd0b464f6c41df9366fa35eba878bd621c93ba974d43525ff",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism004",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 6.0,
+     "end_s": 18.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "No person is visible in any of the 15 tiles. The guide's object_tampering row says 'visible striking ... or damaging an object or fixture' and does not require a person, and a car visibly strikes and displaces the barricade. I labeled it an event and kept the interval to the clear contact. The 26-28"
+  },
+  {
+   "id": "dcsass-vandalism017-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism017-x264.mp4",
+   "sha256": "d5c189883ade2575c81143bac726c0b304f759e631470a6b242ed788dbafbf01",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism017",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 5.0,
+     "end_s": 7.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "haiku-agree",
+   "label_note": "Timing conflict: the task says tile k = 2*k s, but the manifest gives step_s 1.0 and duration_s 15.0. Fifteen tiles at 2 s would span 28 s, longer than the clip, so I used the manifest's 1 s step (tile k = k s). Under the 2 s reading the strike falls at about 11-13 s instead. The lead should confirm"
+  },
+  {
+   "id": "dcsass-vandalism026-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism026-x264.mp4",
+   "sha256": "3aee4d5b6b0ee2473a8f9f652852c289caa359836489d535782a3f5c47831e1c",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism026",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 3.0,
+     "end_s": 10.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 1 s apart (15 frames, 15 s clip), not 2 s. One person is visible; they walk in, discharge a pale substance at the glass facade from about 3 s to 10 s, then walk out of frame by about 14 s. The hint window of 8-52 s exceeds the clip length. Labeled other_observable_event instead of object_t"
+  },
+  {
+   "id": "dcsass-vandalism028-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism028-x264.mp4",
+   "sha256": "3f21e61cdf3a8859a34e5f49384b34946ede30cf83a3789bd2dc6bd256a239fe",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism028",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 48.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 9.0,
+     "end_s": 36.0
+    }
+   ],
+   "lighting": "ir",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Tiles are 3.2 s apart, matching the overlay timestamps (04:14:49 to 04:15:34), not the 2 s stated in the task text. The earlier uncertainty came from the figure being small and bent over the car. The car's surface changes over time. It is clean at tiles 0-2, shows a few marks by tile 4, and is cover"
+  },
+  {
+   "id": "dcsass-vandalism030-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism030-x264.mp4",
+   "sha256": "e05c6a5a7b280ec612b03c49f133ac414a1c6aa134754e787d1eb6e5903b38ab",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism030",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 15.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 2.0,
+     "end_s": 6.0
+    },
+    {
+     "action": "object_tampering",
+     "start_s": 8.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "I used step 1.0 s, as the overlay timestamps (23:25:00 onward, about 1 s per tile) and the manifest show, not the 2 s in the task text. The fight is clear in tiles 3-5. The bin event is lower confidence because the bin is tipped but not visibly damaged. The clip is an event either way."
+  },
+  {
+   "id": "dcsass-vandalism033-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism033-x264.mp4",
+   "sha256": "6aeb46a3685b5e78ff6315e57d9ddbb08676ab3ad44dff23b51132cf54121d37",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism033",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 30.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 2.0,
+     "end_s": 6.0
+    },
+    {
+     "action": "other_observable_event",
+     "start_s": 14.0,
+     "end_s": 28.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Two camera views, both daytime. Garden view covers 0 to 8 s and the street view covers 10 to 28 s. The street view clearly shows a multi-person physical altercation or chase, which qualifies as other_observable_event. I saw no clear strike on a fixed object, so I did not label object_tampering. The "
+  },
+  {
+   "id": "dcsass-vandalism036-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism036-x264.mp4",
+   "sha256": "e832b0b51f9f96bd45d835d60397bfbede21aa859f7fe2ce59b50d11838d6c7b",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism036",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 13.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 3.0,
+     "end_s": 8.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A, independent read of all 15 tiles. The manifest gives step_s 0.867 (13 s clip, 15 frames), not the 2 s spacing in the task text, so times use the manifest spacing. The DCSASS hint (8-44 s) falls outside this 13 s clip and was not used. The person is partly dark and small, but the rack topp"
+  },
+  {
+   "id": "dcsass-vandalism037-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism037-x264.mp4",
+   "sha256": "7235e1f2f38a86a74e517fc32a1b8b19decacba8c01f6531b62530669d087746",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism037",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 45.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 27.0,
+     "end_s": 31.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet step is 3 s (45 s clip, 15 tiles), not 2 s. Tile 1 (3 s) shows a dense group moving fast in the aisle. From tile 3 (9 s) small items lie scattered on the floor. Tiles 3-4 show people running. Tiles 9-10 (27-30 s) show a person on the floor. I could not see the act that scattered the items,"
+  },
+  {
+   "id": "dcsass-vandalism044-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism044-x264.mp4",
+   "sha256": "c56c67b93ed00c779ffb5a3716d268afe0a7560dd48345f01ad31cc5be1375bf",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism044",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 60.0,
+   "events": [
+    {
+     "action": "object_tampering",
+     "start_s": 36.0,
+     "end_s": 39.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "zoom-sonnet-adjudicated",
+   "label_note": "Night parking lot, 320x240, cuts between views. The 12-16 s window near the white SUV stays ambiguous (kick vs stride) and is not labeled. At 34-39 s the 2 fps frames show the person approach the silver sedan, put a leg out against it, and repeat. This reads as striking the vehicle, not a single doo"
+  },
+  {
+   "id": "dcsass-vandalism045-x264",
+   "path": "datasets/positives/dcsass/dcsass-vandalism045-x264.mp4",
+   "sha256": "d447351032363869b2765fffc3eda3e83fae104e564088e47be759e008900d25",
+   "source_url": "https://www.kaggle.com/datasets/mateohervas/dcsass-dataset",
+   "license": "CC BY-NC-SA 4.0 (Kaggle metadata); internal evaluation only",
+   "session_group": "dcsass-vandalism045",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 60.0,
+   "events": [
+    {
+     "action": "other_observable_event",
+     "start_s": 12.0,
+     "end_s": 56.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Night scene lit by artificial light, outdoor sidewalk with a glass wall and a pillar. Both prior labelers assumed daytime and 2 s tiles, but the tiles are 4 s apart and the scene is dark. The sheet shows a person falling or tumbling over a bin, then lying or crouching against the glass while the bin"
+  },
+  {
+   "id": "fence-test-fence-climbing-1",
+   "path": "datasets/positives/fence/fence-test-fence-climbing-1.mp4",
+   "sha256": "34cdd9fb547e1e647929034c4be8671a99d8febe59b5e0220ba9cde874ec39f2",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-fence-climbing-1",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 25.77,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 0.0,
+     "end_s": 25.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-spotcheck",
+   "label_note": "Checked all 15 tiles. The person is large and clear, and the climb is continuous from tile 0. Labeler B's 0-25 s interval is right. Labeler A's 20 s end is too early, because tiles 12-14 still show the person on the wall top in the late clip. Soft daylight, possibly late afternoon."
+  },
+  {
+   "id": "fence-test-fence-climbing-2",
+   "path": "datasets/positives/fence/fence-test-fence-climbing-2.mp4",
+   "sha256": "5bc319d2a2bd1d4e29c4dfb09c0c448259c13f50be2ff7e262344106b61f3ae9",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-fence-climbing-2",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 4.23,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 1.0,
+     "end_s": 4.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A. Verdict is event for the whole clip. The task text said tiles are 2 s apart, but the segment metadata gives step_s 0.282 s over 15 frames (4.23 s total), so tile k was mapped to k*0.282 s and the times above use that. Timing is approximate from thumbnails. Hint (UCF-Crime Fence_Climbing) "
+  },
+  {
+   "id": "fence-train-fence-climbing-3",
+   "path": "datasets/positives/fence/fence-train-fence-climbing-3.mp4",
+   "sha256": "c7a57249a45b1836f7af706a0d0438faf264b91a041d16635f63019f40b32eea",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-fence-climbing-3",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 50.0,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 13.0,
+     "end_s": 29.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A, independent read of the contact sheet. The computed task says tile k = 2*k s, but the manifest gives step_s 3.333 (15 frames, about 46.7 s of coverage on a 50 s clip). If the manifest spacing is correct, the climb is about 23-47 s, and the 2 s times above are wrong. The timing needs check"
+  },
+  {
+   "id": "fence-train-suspicious10",
+   "path": "datasets/positives/fence/fence-train-suspicious10.mp4",
+   "sha256": "4f470a64444704338eefb9b06cbc739aa93034e6715aaaf401d6c9aea2bf8465",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious10",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 5.43,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 0.0,
+     "end_s": 5.0
+    }
+   ],
+   "lighting": "night_visible",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "Sheet tiles are 0.362 s apart (manifest step_s), not 2 s, so times are clip-relative from the 5.43 s duration. Both prior labelers called the person upright and static. At 2x zoom the person visibly changes height from tile 0 to tile 2, then sits high on the mesh with hands gripping it, which matche"
+  },
+  {
+   "id": "fence-train-suspicious2",
+   "path": "datasets/positives/fence/fence-train-suspicious2.mp4",
+   "sha256": "a0e0ed2674365db471915b782f5247e3fb4a1db544b2991ca2e37aaad99b93b0",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious2",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 13.1,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 4.0,
+     "end_s": 12.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "I used the metadata step of 0.873 s, not the 2 s in the task text. One person is on a balcony at a railing. Raised leg or foot in tiles 6-8, then the person below the rail line and gone by tile 14, point to climbing over the rail. The person is small and the rail partly hides the body, so the exact "
+  },
+  {
+   "id": "fence-train-suspicious3",
+   "path": "datasets/positives/fence/fence-train-suspicious3.mp4",
+   "sha256": "99613531b0afe0b118649bf03ea6c732df851b8c7901dd61931b7bcf7d2b6f08",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious3",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 8.4,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 4.0,
+     "end_s": 8.0
+    },
+    {
+     "action": "boundary_entry",
+     "start_s": 6.0,
+     "end_s": 8.0
+    }
+   ],
+   "lighting": "ir",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet says 2 s per tile, but the clip is 8.4 s with 15 frames, so I used the manifest step of 0.56 s. Tile 0 is nearly black. The other standing people near the fence are not part of the event. The people are small and motion-blurred, but the sequence of leaning over the rail, then blur, then la"
+  },
+  {
+   "id": "fence-train-suspicious4",
+   "path": "datasets/positives/fence/fence-train-suspicious4.mp4",
+   "sha256": "6a9364d66544b72f89b5d7d9c7987b6147513dabb603b2ee0154ca3006890129",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious4",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 121.6,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 32.0,
+     "end_s": 49.0
+    },
+    {
+     "action": "climbing",
+     "start_s": 64.0,
+     "end_s": 75.0
+    },
+    {
+     "action": "climbing",
+     "start_s": 97.0,
+     "end_s": 121.6
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "I used tile k = 8.107*k s (step_s), not the 2 s in the task text; the on-frame clock confirms about 8 s per tile. This is an overhead view of a stairwell landing beside a spiked metal railing. Several tiles show a body on top of or lifted over the railing, which fits the climbing definition. The rai"
+  },
+  {
+   "id": "fence-train-suspicious5",
+   "path": "datasets/positives/fence/fence-train-suspicious5.mp4",
+   "sha256": "73e656075445d338fa2e51a495d5127a38b69964f79b2268cd16406f5e826927",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious5",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 63.1,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 12.0,
+     "end_s": 30.0
+    },
+    {
+     "action": "climbing",
+     "start_s": 53.0,
+     "end_s": 61.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "sonnet-adjudicated",
+   "label_note": "The sheet spacing is step_s 4.207 s (15 tiles over 63.1 s), not 2 s. The 2 s spacing in the task text would cover only 28 s of the clip. The first climb is clear. Tiles 8 to 9 show hands on the wall top next to a bicycle, but I did not count them as a separate event. The second episode is less certa"
+  },
+  {
+   "id": "fence-train-suspicious6",
+   "path": "datasets/positives/fence/fence-train-suspicious6.mp4",
+   "sha256": "53c6e104e882aa77b63ae5998b9f6309cac7fcc2133896fc2e8bf2d6b2bba2ca",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious6",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 12.2,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 8.0,
+     "end_s": 10.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A. The fence climb is clear. Tiles 0 to 2 (0 to about 1.6 s) show a person at the top of the lower brick wall near the gate, then sprawling on the ground. I did not label that as a separate event because I could not tell whether it was a climb or a jump-down, so a second reviewer should look"
+  },
+  {
+   "id": "fence-train-suspicious7",
+   "path": "datasets/positives/fence/fence-train-suspicious7.mp4",
+   "sha256": "9e5f9d3518acc2ded12908a47bcf13e6fb2e391f7cc7525b7fdf3926abdf602c",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious7",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 13.5,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 3.0,
+     "end_s": 9.5
+    }
+   ],
+   "lighting": "ir",
+   "label_method": "haiku-agree",
+   "label_note": "Labeler A. Sheet tile spacing is about 0.9 s per tile (15 tiles over 13.5 s, matching step_s 0.9 in the segment record and the frame timestamps 03:31:11 to 03:31:26), not the 2 s in the task text. Used 0.9 s. Grayscale night footage with a LIVE overlay, likely IR. The person is small, but the climb "
+  },
+  {
+   "id": "fence-train-suspicious8",
+   "path": "datasets/positives/fence/fence-train-suspicious8.mp4",
+   "sha256": "d2b63f450e51d6d616d62457a5637680c2b457c8e852e5940c2c360567af4b7b",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicious8",
+   "split": "held_out",
+   "label_status": "reviewed",
+   "duration_s": 9.6,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 0.0,
+     "end_s": 4.0
+    }
+   ],
+   "lighting": "ir",
+   "label_method": "zoom-sonnet-adjudicated",
+   "label_note": "I checked the full-resolution frames at 2 fps (f0001, 0002, 0004, 0006, 0007, 0010, 0013). The person straddles the top of the wooden gate at the right edge, then comes down on the far side and stands on the ground. A leg extended along the gate top, then a drop to the other side, reads as going ove"
+  },
+  {
+   "id": "fence-train-suspicous1",
+   "path": "datasets/positives/fence/fence-train-suspicous1.mp4",
+   "sha256": "47d6cddca877196c1a14c892e78e49b4cf46abd4f90eb4e61b34e9a1390bd426",
+   "source_url": "https://www.kaggle.com/datasets/ibrahimarif31/ucf-crime-with-fence-climbing",
+   "license": "CC0-1.0 (Kaggle metadata)",
+   "session_group": "fence-suspicous1",
+   "split": "development",
+   "label_status": "reviewed",
+   "duration_s": 40.6,
+   "events": [
+    {
+     "action": "climbing",
+     "start_s": 0.0,
+     "end_s": 36.0
+    }
+   ],
+   "lighting": "day",
+   "label_method": "haiku-agree",
+   "label_note": "Whole-clip review of all 15 tiles. The action runs from the first tile through about tile 13, which covers the window grille. The tile spacing used is step_s 2.707 s from the segment metadata (40.6 s / 15 tiles), not the 2 s in the task text, so tile times are about 2.7 s apart. boundary_entry is no"
+  }
+ ]
+}
