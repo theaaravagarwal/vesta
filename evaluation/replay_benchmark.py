@@ -54,6 +54,10 @@ CAPACITY_CAMERA_COUNTS = (1, 2, 4)
 MAX_DIAGNOSTIC_TRACE_BYTES = 16 * 1024 * 1024
 
 
+def clip_line(clip: dict[str, Any]) -> dict[str, Any]:
+    return {"id": clip["line_id"], "label": clip.get("line_label", clip["line_id"]), "start": clip.get("line_start", [0.5, 0.2]), "end": clip.get("line_end", [0.5, 0.8]), "direction": clip.get("line_direction", "either"), "enabled": True}
+
+
 class ReplayPlanError(ValueError):
     """A replay plan cannot be safely scored or collected."""
 
@@ -692,7 +696,7 @@ class ReplayRunner:
             time.sleep(self.poll_s)
         if not preview_id:
             raise RuntimeError("replay setup did not produce a reference preview")
-        line = {"id": clip["line_id"], "label": clip.get("line_label", clip["line_id"]), "start": clip.get("line_start", [0.5, 0.2]), "end": clip.get("line_end", [0.5, 0.8]), "direction": clip.get("line_direction", "either"), "enabled": True}
+        line = clip_line(clip)
         revision = self._api_json("POST", f"/api/cameras/{camera_id}/reference-views", {"preview_id": preview_id, "lines": [line]}).get("revision", {})
         revision_id = revision.get("id")
         if not revision_id:
