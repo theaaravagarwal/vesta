@@ -21,8 +21,16 @@ SAMPLE_FPS = float(os.getenv("BEHAVIOR_SAMPLE_FPS") or 1.0)
 if SAMPLE_FPS not in (0.5, 1.0, 2.0, 4.0):
     raise ValueError("BEHAVIOR_SAMPLE_FPS must be 0.5, 1, 2 or 4")
 EVENT_POLICY = os.getenv("BEHAVIOR_EVENT_POLICY", "baseline")
-if EVENT_POLICY not in {"baseline", "observable-v3"}:
-    raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
+if EVENT_POLICY not in {"baseline", "observable-v3", "baseline-r3"}:
+    raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline, baseline-r3 or observable-v3")
+R3_ACTION_DEFINITIONS = (
+    "Action definitions: climbing = body lifted onto or over a wall, fence, gate, railing or obstacle, or through a window; walking up or down stairs, ramps or escalators is NOT climbing and is not an event. "
+    "boundary_entry = passing through a window or over/through a barrier that is not a normal passage; walking through a door, gate or doorway used normally is not an event. "
+    "access_interaction = repeated or forceful pulling, pushing, kicking or prying at a closed door, window, gate or lock; opening or closing a door once is not an event. "
+    "object_tampering = visibly striking, prying, cutting, breaking or damaging an object or fixture, including breaking glass; touching, picking up, carrying or putting down is not an event. "
+    "other_observable_event = another concrete non-routine physical action (fall, fight, throwing an object at a window), described specifically. "
+    "Choose the single action that best matches what the body is doing; if a person goes over a barrier use climbing, if they break something to get in use object_tampering. "
+)
 # Sent only when set. Thinking VLMs (e.g. qwen3-vl) need "none" so the reasoning
 # trace does not consume the token budget of a strict-JSON answer.
 # "first" sends the first 80 track observations; "even" spaces 80 across the window.
@@ -335,7 +343,8 @@ class TemporalAnalyzer:
                     "Do not label criminality. Keep an observable candidate event when its interpretation is uncertain and explain that uncertainty. Mention after-hours only when capture context supplies an approved schedule. "
                     "For no qualifying observation, return exactly {\"events\":[]}; never create a placeholder event. "
                 "Do not infer identity, intent, guilt, danger, or clothing-based traits. Geometry is advisory, not proof. "
-                "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
+                + (R3_ACTION_DEFINITIONS if EVENT_POLICY == "baseline-r3" else "")
+                + "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
                 f"Window is {start:.2f}-{end:.2f}s; scene context: {_json(scene)}; "
                 f"optional person-track observations (not evidence of involvement): {_json(self._prompt_tracks(tracks))}; capture context: {_json(capture_context or {})}"
             )

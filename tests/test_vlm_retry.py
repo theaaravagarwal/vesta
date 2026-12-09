@@ -142,6 +142,20 @@ class SamplingFlagTests(unittest.TestCase):
         self.assertNotIn('\\"box\\"', even)
         self.assertIn("normalized_box", even)
 
+    def test_baseline_r3_adds_action_definitions_only_when_selected(self):
+        from behavior.worker import config_version
+        default = self.prompt_for([])
+        self.assertNotIn("NOT climbing", default)
+        self.assertNotIn("stairs", default)
+        self.assertNotIn("bounded-r3", config_version())
+        with patch.object(az, "EVENT_POLICY", "baseline-r3"), patch("behavior.worker.EVENT_POLICY", "baseline-r3"):
+            r3 = self.prompt_for([])
+            self.assertIn("bounded-r3", config_version())
+        self.assertIn("stairs", r3)
+        for name in ("climbing", "boundary_entry", "access_interaction", "object_tampering", "other_observable_event"):
+            self.assertIn(name, r3)
+        self.assertLess(r3.index("Action definitions"), r3.index("Return JSON"))
+
     def test_frame_width_sets_the_scale_filter(self):
         filters = []
         def run(cmd, **kw):
