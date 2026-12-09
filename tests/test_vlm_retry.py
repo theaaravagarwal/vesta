@@ -119,3 +119,46 @@ class RetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SamplingFlagTests(unittest.TestCase):
+    def prompt_for(self, tracks):
+        sent = []
+        def capture(req, timeout=None):
+            sent.append(req.data.decode())
+            return Resp(json.dumps({"events": []}))
+        with patch("urllib.request.urlopen", side_effect=capture):
+            TemporalAnalyzer().infer([], 0, 8, {}, tracks)
+        return sent[0]
+
+    def test_even_sampling_reaches_late_window_tracks_and_drops_pixel_boxes(self):
+        tracks = [{"time_s": i, "track_id": "1", "box": [1, 2, 3, 4], "normalized_box": [0.1, 0.1, 0.2, 0.2]} for i in range(400)]
+        default = self.prompt_for(tracks)
+        self.assertNotIn('time_s\\":399', default)
+        self.assertIn('\\"box\\"', default)
+        with patch.object(az, "TRACK_SAMPLING", "even"):
+            even = self.prompt_for(tracks)
+        self.assertIn('time_s\\":395', even)
+        self.assertNotIn('\\"box\\"', even)
+        self.assertIn("normalized_box", even)
+
+    def test_frame_width_sets_the_scale_filter(self):
+        filters = []
+        def run(cmd, **kw):
+            filters.append(cmd[cmd.index("-vf") + 1])
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as d, patch("subprocess.run", side_effect=run):
+            TemporalAnalyzer().frames(Path("v.mp4"), Path(d), 0, 8)
+            with patch.object(az, "FRAME_WIDTH", 640):
+                TemporalAnalyzer().frames(Path("v.mp4"), Path(d), 0, 8)
+        self.assertIn("min(768,iw)", filters[0])
+        self.assertTrue(filters[1].endswith("scale=640:-2"))
+
+    def test_flags_are_recorded_in_config_version(self):
+        import behavior.worker as w
+        base = w.config_version()
+        with patch.object(az, "TRACK_SAMPLING", "even"):
+            self.assertEqual(w.config_version(), base.replace("-evidence2", "-trackeven-evidence2"))
+        with patch.object(az, "FRAME_WIDTH", 640):
+            self.assertEqual(w.config_version(), base.replace("-evidence2", "-w640-evidence2"))

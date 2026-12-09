@@ -21,6 +21,14 @@ if EVENT_POLICY not in {"baseline", "observable-v3"}:
     raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
 # Sent only when set. Thinking VLMs (e.g. qwen3-vl) need "none" so the reasoning
 # trace does not consume the token budget of a strict-JSON answer.
+# "first" sends the first 80 track observations; "even" spaces 80 across the window.
+TRACK_SAMPLING = os.getenv("BEHAVIOR_TRACK_SAMPLING", "first").strip() or "first"
+if TRACK_SAMPLING not in {"first", "even"}:
+    raise ValueError("BEHAVIOR_TRACK_SAMPLING must be first or even")
+# Unset keeps scale=min(768,iw); a width also upscales small sources.
+FRAME_WIDTH = int(os.getenv("BEHAVIOR_FRAME_WIDTH") or 0)
+if FRAME_WIDTH and not 224 <= FRAME_WIDTH <= 1920:
+    raise ValueError("BEHAVIOR_FRAME_WIDTH must be between 224 and 1920")
 REASONING_EFFORT = os.getenv("BEHAVIOR_VLM_REASONING_EFFORT", "").strip()
 
 
@@ -186,7 +194,7 @@ class TemporalAnalyzer:
         out.mkdir(parents=True, exist_ok=True)
         # timestamps are encoded in filenames and generated chronologically.
         subprocess.run(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", str(path),
-                        "-vf", f"fps={SAMPLE_FPS},scale='min(768,iw)':-2", str(out / "%06d.jpg")],
+                        "-vf", f"fps={SAMPLE_FPS},scale=" + (f"{FRAME_WIDTH}:-2" if FRAME_WIDTH else "'min(768,iw)':-2"), str(out / "%06d.jpg")],
                        capture_output=True, check=True, timeout=FFMPEG_TIMEOUT_S)
         return sorted(out.glob("*.jpg"))
 
@@ -325,7 +333,7 @@ class TemporalAnalyzer:
                 "Do not infer identity, intent, guilt, danger, or clothing-based traits. Geometry is advisory, not proof. "
                 "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
                 f"Window is {start:.2f}-{end:.2f}s; scene context: {_json(scene)}; "
-                f"optional person-track observations (not evidence of involvement): {_json((tracks or [])[:80])}; capture context: {_json(capture_context or {})}"
+                f"optional person-track observations (not evidence of involvement): {_json(self._prompt_tracks(tracks))}; capture context: {_json(capture_context or {})}"
             )
         event_schema = {
             "type": "object", "required": ["events"], "additionalProperties": False,
@@ -404,6 +412,13 @@ class TemporalAnalyzer:
                 error_used = True
                 if backoff:
                     time.sleep(backoff)
+
+    @staticmethod
+    def _prompt_tracks(tracks: list[dict] | None) -> list[dict]:
+        tracks = tracks or []
+        if TRACK_SAMPLING == "first":
+            return tracks[:80]
+        return [{k: v for k, v in t.items() if k != "box"} for t in tracks[::max(1, len(tracks) // 80)][:80]]
 
     @staticmethod
     def _attempt_note(attempts: list[dict]) -> str:

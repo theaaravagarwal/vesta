@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 
+from . import analyzer as _az
 from .analyzer import EVENT_POLICY, STRIDE_S, WINDOW_S, TemporalAnalyzer
 from .common import FFMPEG_TIMEOUT_S, _json, utcnow
 from .store import Store
@@ -38,7 +39,9 @@ def config_version() -> str:
     """Provenance tag written onto every event produced by this process."""
     policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded-r2"
     gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
-    return policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "") + "-evidence2"
+    return (policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "")
+            + (f"-track{_az.TRACK_SAMPLING}" if _az.TRACK_SAMPLING != "first" else "")
+            + (f"-w{_az.FRAME_WIDTH}" if _az.FRAME_WIDTH else "") + "-evidence2")
 
 
 CONFIG_VERSION = config_version()
