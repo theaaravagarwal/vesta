@@ -116,3 +116,19 @@ Supersedes:
 - The blanket rule in `AGENTS.md` and `PRODUCT.md` against any identity claim is narrowed to match D1 and D3.
 
 See [face-allowlist.md](face-allowlist.md) and [site-map.md](site-map.md).
+
+## Held-out result for the frozen configuration (2026-12-08)
+
+Frozen configuration: `qwen3-vl:8b-instruct`, baseline prompt, 8 frames per 8 s window, merge gap 4 s (config version `temporal-v3-bounded-r2-gap4-fps1-evidence2`). Held-out splits of the same two manifests, scored once.
+
+| Split | Result |
+|---|---|
+| Positives (16 clips, 20 labeled events), exact action | 7 matched, 7 false alerts, 13 missed: precision 0.50 (95% Wilson 0.27-0.73), recall 0.35 (0.18-0.57) |
+| Positives, any action | 9 matched, 5 false alerts, 11 missed: precision 0.64 (0.39-0.84), recall 0.45 (0.26-0.66) |
+| Hard negatives (53 clips, 0.44 h routine activity) | 10 false alerts, 22.6 per hour (development was 16.1) |
+
+- Every held-out false alert on routine footage was "climbing", one each in 10 of 53 clips. All 53 clips completed; none failed.
+- The held-out false-alert rate is higher than on development and the positive intervals are wide. With 16 positive clips and under half an hour of negatives, this is a small public-footage check, not a deployment or campus-readiness claim.
+- The positive score was seen once before freezing (noted above); this table is the first look at the negatives.
+- The obvious next target is the "climbing" false alert on routine footage: it is the only false-alert class on both negative splits.
+- Run artifacts (gitignored): `runs/shards/ho-neg-merged`, `runs/shards/ho-neg-sweep.json`, `runs/shards/sim-ho-pos-fps1`.
