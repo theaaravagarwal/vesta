@@ -19,7 +19,39 @@ def annotation_path(store, vid):
     return store.root / 'annotations' / (hashlib.sha256(vid.encode()).hexdigest() + '.json')
 
 
-def track_saved_video(path, duration, cancelled, progress):
+FACE_SAMPLES = 5
+# Non-match states, most informative first: a face was found and compared (person),
+# then a face was found but too small to compare, then no face was found.
+_FACE_ORDER = ('person', 'face too small', 'face not visible')
+
+
+def face_state_for(results):
+    """Collapse per-frame match() results into one track state.
+
+    Staff match only when at least min(2, n) sampled frames agree on the same name;
+    otherwise the most informative non-match state. Returns (state, staff_name|None).
+    """
+    names = [r['name'] for r in results if r.get('state') == 'staff match (advisory)' and r.get('name')]
+    if names:
+        name = max(set(names), key=names.count)
+        if names.count(name) >= min(2, len(results)):
+            return 'staff match (advisory)', name
+    seen = {r.get('state') for r in results}
+    return next((s for s in _FACE_ORDER if s in seen), 'person'), None
+
+
+def face_matcher(store, model_dir='runtime/models'):
+    """A Faces.match callable, or None when matching is off. Never downloads weights."""
+    from .faces import MODELS, Faces
+    faces = Faces(store, model_dir)
+    if faces.threshold() is None or not store.staff_face_embeddings():
+        return None
+    if not all((Path(model_dir) / name).is_file() for name in MODELS):
+        return None
+    return faces.match
+
+
+def track_saved_video(path, duration, cancelled, progress, matcher=None):
     import cv2
     from ultralytics import YOLO
     model_path = Path(os.getenv('BEHAVIOR_YOLO_MODEL', str(Path(__file__).resolve().parent.parent / 'person-detect/yolo26s.pt')))
@@ -28,6 +60,7 @@ def track_saved_video(path, duration, cancelled, progress):
     model = YOLO(str(model_path))
     cap = cv2.VideoCapture(str(path))
     frames, next_sample, previous = [], 0., -1.
+    samples = {}  # track id -> [(box area, person crop)], the FACE_SAMPLES largest
     started = time.monotonic()
     try:
         while True:
@@ -58,6 +91,15 @@ def track_saved_video(path, duration, cancelled, progress):
                 for ident, box, confidence in zip(result.boxes.id.tolist(), result.boxes.xyxyn.tolist(), result.boxes.conf.tolist()):
                     tracks.append({'id':str(int(ident)), 'box':[max(0.,min(1.,float(v))) for v in box],
                                    'confidence':float(confidence), 'decision':None})
+                    if matcher:
+                        h, w = image.shape[:2]
+                        x1, y1, x2, y2 = (int(v) for v in (box[0]*w, box[1]*h, box[2]*w, box[3]*h))
+                        kept = samples.setdefault(tracks[-1]['id'], [])
+                        area = (x2 - x1) * (y2 - y1)
+                        if area > 0 and (len(kept) < FACE_SAMPLES or area > min(k[0] for k in kept)):
+                            kept.append((area, image[y1:y2, x1:x2].copy()))
+                            kept.sort(key=lambda k: -k[0])
+                            del kept[FACE_SAMPLES:]
             frames.append({'t':t,'tracks':tracks,'decisions':[]})
             progress(min(95, int(t / duration * 95)))
             if len(frames) > 18000:
@@ -66,6 +108,21 @@ def track_saved_video(path, duration, cancelled, progress):
         cap.release()
     if not frames:
         raise ValueError('No frames decoded')
+    states = {}
+    for tid, kept in samples.items():
+        results = []
+        for _, crop in kept:
+            try:
+                results.append(matcher(crop, (0, 0, crop.shape[1], crop.shape[0])))
+            except Exception:  # fail closed: no match, head stays blurred
+                results.append({'state': 'person'})
+        states[tid] = face_state_for(results)
+    for frame in frames:
+        for track in frame['tracks']:
+            state, name = states.get(track['id'], ('person', None))
+            track['face_state'], track['staff_match'] = state, name is not None
+            if name:
+                track['staff_name'] = name
     return frames
 
 
@@ -80,7 +137,8 @@ def run_annotation_job(worker, job):
     source_hash = sha256_file(path)
     with worker.model_lock:
         frames = track_saved_video(path, duration, lambda:worker.cancelled(job['id']),
-                                   lambda p:worker.setjob(job['id'],stage='tracking',progress=p))
+                                   lambda p:worker.setjob(job['id'],stage='tracking',progress=p),
+                                   matcher=face_matcher(worker.store))
     if worker.cancelled(job['id']):
         raise InterruptedError('Annotated replay cancelled')
     # Existing event track IDs belong to a different inference run. Do not attach

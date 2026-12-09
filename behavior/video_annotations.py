@@ -25,7 +25,12 @@ def validate_annotations(value: Any) -> dict[str, Any]:
             if conf is not None and (not _finite(conf) or not 0 <= conf <= 1): raise ValueError('invalid confidence')
             decision=tr.get('decision');
             if decision is not None and not _text(decision): raise ValueError('invalid decision')
-            tracks.append({'id':tr['id'],'box':[float(x) for x in tr['box']], 'confidence':float(conf) if conf is not None else None,'decision':decision})
+            fs=tr.get('face_state','person'); staff=tr.get('staff_match') is True and fs=='staff match (advisory)' and _text(tr.get('staff_name'))
+            if fs not in {'staff match (advisory)','person','face too small','face not visible'}: raise ValueError('invalid face state')
+            t={'id':tr['id'],'box':[float(x) for x in tr['box']], 'confidence':float(conf) if conf is not None else None,'decision':decision,
+               'face_state':fs if staff or fs!='staff match (advisory)' else 'person','staff_match':bool(staff)}
+            if staff: t['staff_name']=tr['staff_name']
+            tracks.append(t)
         decisions=[]
         for d in frame['decisions']:
             if not isinstance(d,dict) or not _text(d.get('track_id')) or not _text(d.get('reason')): raise ValueError('invalid decision')
