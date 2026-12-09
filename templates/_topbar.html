@@ -1,4 +1,4 @@
-{# Shared shell. Set `shell_active` ('monitor'|'review'|'test'|'setup'|'benchmarks') and `shell_tabs` (true only on /review) before including. #}
+{# Shared shell. Set `shell_active` ('monitor'|'review'|'test'|'setup'|'benchmarks'|'site-map') and `shell_tabs` (true only on /review) before including. #}
 <a class="skip-link" href="#{{ shell_main or 'workspace' }}">Skip to main content</a>
 <header class="topbar">
   <a class="brand" href="/review" aria-label="Vesta review home"><span class="brand-mark" aria-hidden="true">V</span><span>Vesta</span></a>
@@ -13,6 +13,7 @@
       {% for key, label in items %}<a class="workspace-tab" href="/review?workspace={{ key }}">{{ label }}</a>{% endfor %}
     </div>
     {% endif %}
+    <a class="workspace-tab workspace-link" href="/site-map"{% if shell_active == 'site-map' %} aria-current="page"{% endif %}>Site map</a>
     <a class="workspace-tab workspace-link" href="/benchmarks"{% if shell_active == 'benchmarks' %} aria-current="page"{% endif %}>Benchmarks</a>
   </nav>
   {{ shell_extra or '' }}

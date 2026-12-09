@@ -95,6 +95,9 @@ def create_app(config: dict | None = None) -> Flask:
     from .fence_setup import register_fence_setup
     register_fence_setup(app, store, worker)
 
+    from .site_map import register_site_map
+    register_site_map(app, Path(config.get("BEHAVIOR_SITE_MAP_ROOT", os.getenv("BEHAVIOR_SITE_MAP_ROOT", "runtime/meva"))))
+
     from .benchmark_showcase import register_benchmark_showcase
 
     register_benchmark_showcase(app, Path(config.get(

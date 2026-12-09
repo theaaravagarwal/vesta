@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Site map · Vesta</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site-map.css') }}">
+</head>
+<body class="site-map-page">
+  {% set shell_active = 'site-map' %}{% set shell_main = 'site-map-main' %}
+  {% include '_topbar.html' %}
+  <main class="site-map-main" id="site-map-main" tabindex="-1">
+    <section class="site-map-heading" aria-labelledby="site-map-title">
+      <div>
+        <h1 id="site-map-title">Site map</h1>
+        <p id="site-map-source">Camera positions, ground coverage and blind spots.</p>
+      </div>
+      <label class="site-map-slot">Time slot
+        <select id="site-map-slot" aria-describedby="site-map-status"></select>
+      </label>
+    </section>
+    <p class="site-map-status" id="site-map-status" role="status" aria-live="polite">Loading…</p>
+    <div class="site-map-layout">
+      <figure class="site-map-figure">
+        <canvas id="site-map-canvas" width="900" height="900" role="img" aria-labelledby="site-map-caption"></canvas>
+        <figcaption id="site-map-caption">Top-down view, north up. Distances in metres.</figcaption>
+      </figure>
+      <aside class="site-map-side" aria-label="Map details">
+        <h2>Legend</h2>
+        <ul class="site-map-legend">
+          <li><span class="swatch swatch-covered" aria-hidden="true"></span><span>Covered: ground a camera sees, up to <span id="site-map-range">60</span> m</span></li>
+          <li><span class="swatch swatch-blind" aria-hidden="true"></span><span>Blind spot: hatched ground no camera sees</span></li>
+          <li><span class="swatch swatch-camera" aria-hidden="true"></span><span>Camera position, with its name</span></li>
+        </ul>
+        <p class="site-map-note">Coverage is ground level only. Buildings clip a camera's outer edge but not shadows inside its view.</p>
+        <h2>Cameras</h2>
+        <ul class="site-map-cameras" id="site-map-cameras"></ul>
+        <dl class="site-map-facts" id="site-map-facts"></dl>
+      </aside>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='site-map.js') }}"></script>
+</body>
+</html>
