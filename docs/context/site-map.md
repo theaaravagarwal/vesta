@@ -1,6 +1,6 @@
-# Site map (slice 1)
+# Site map (slices 1–3)
 
-The site map page shows where the cameras sit, what ground each one covers, and where no camera sees. Slice 1 runs on a public MEVA slot from another site, not on the campus.
+The site map page shows where the cameras sit, what ground each one covers, where no camera sees, and where tracked people move. Slices 1 to 3 run on a public MEVA slot from another site, not on the campus.
 
 ## What it shows
 
@@ -8,7 +8,16 @@ Open `/site-map` from the "Site map" link in the top bar. The page draws a top-d
 
 - camera positions,
 - each camera's ground coverage polygon, filled blue with an outline,
-- hatched blind spots where no camera sees.
+- hatched blind spots where no camera sees,
+- tracks replayed on the slot clock,
+- reviewer-drawn restricted zones, in draft or approved state,
+- cross-camera links, dashed when automatic and solid when made by a reviewer.
+
+A 3D view (three.js r170, vendored, MIT) sits beside the top-down map. A toggle switches between them.
+
+Zones produce advisory "restricted zone entry" and "dwell" candidates. They use `BEHAVIOR_ZONE_MIN_POINTS` (default 3) and `BEHAVIOR_ZONE_DWELL_S` (default 30). A zone event is a candidate for review, not a finding.
+
+Tracks come from `uv run python -m evaluation.site_tracks --slot 2018-03-11.16-20-00`. It needs `BEHAVIOR_YOLO_MODEL=person-detect/yolo26s.pt`. On Apple MPS the slot gives 33 tracks and 969 points in about 2.5 minutes.
 
 A side panel holds the legend, the camera list, and a facts panel. Each camera in the list is a button that highlights its coverage on the map.
 
@@ -66,18 +75,22 @@ The fetch refuses:
 - Empty grid cells let rays pass through them, so a gap in the mesh can show as coverage.
 - Error grows with distance from the camera.
 - G299 and G330 are excluded.
-- Ground position error in metres is not measured yet. Slice 2 measures it once tracks exist.
+- Ground error is measured against MEVA GPS loggers only (see below). It understates true error.
 - This is public data from another site. It makes no accuracy claim for the campus.
 
-## What comes next
+## Slices 2 and 3
 
-Slice 2 adds:
+Ground error against MEVA GPS loggers, over 30 tracks: median 2.36 m, p90 6.55 m. This understates error. Association is nearest-neighbour, the logger fixes arrive every 10 s, and MEVA does not publish logger accuracy.
 
-- tracks on the map, with real-time replay,
-- a three.js 3D view with a top-down toggle,
-- reviewer-drawn restricted zones that raise "restricted zone entry" candidates, kept advisory,
-- a ground error measurement from cross-view consistency and hand-checked GPS.
+The cross-view check had no qualifying pairs in this slot. The stop rule (ship the top-down view only if ground error is above 3 m) was therefore inconclusive. The 3D view was kept.
 
-Stop rule: if measured ground error is above 3 m, ship the top-down view only.
+Cross-camera links are proposed when:
 
-Slice 3 adds automatic cross-camera links, with split and merge correction. Slice 4 adds an opt-in staff face allowlist.
+- a track ends and another starts within 60 s, and the distance fits a handoff at up to 2 m/s plus 3 m slack (`BEHAVIOR_LINK_MAX_SPEED`, default 2.0), or
+- two tracks overlap within 2 m (`BEHAVIOR_LINK_OVERLAP_M`, default 2.0).
+
+Every link is labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo it. Corrections are stored in `link_corrections.json` and win over later automatic links. Links never carry identity.
+
+Appearance similarity has an HSV histogram helper, but nothing uses it yet. `tracks.json` has no boxes to sample from.
+
+Staff matching is a separate feature. See [face-allowlist.md](face-allowlist.md).

@@ -2,3 +2,5 @@
 .annotated-player__box{stroke-width:1.5px!important}.annotated-player__box.is-active{stroke-width:2px!important}.annotated-player__id{font:700 14px ui-monospace,SFMono-Regular,Menlo,monospace!important;stroke-width:3px!important}.annotated-player__trail{stroke-width:1.5px!important}.annotated-player__boundary{stroke-width:1.5px!important}.annotated-player__boundary-label{font:600 13px ui-sans-serif,system-ui,sans-serif!important;stroke-width:3px!important}.annotated-player__flag{stroke-width:1px!important}.annotated-player__flag-text{font:700 12px ui-sans-serif,system-ui,sans-serif!important}
 
 .annotated-video{width:100%;display:block}
+
+.annotated-player__blur{position:absolute;pointer-events:none;overflow:hidden}.annotated-player__head-blur{position:absolute;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(23,26,24,.35)}@supports not (backdrop-filter:blur(1px)){.annotated-player__head-blur{background:#171a18}}

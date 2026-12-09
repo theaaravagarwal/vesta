@@ -1,0 +1,7 @@
+.staff-main{max-width:640px;margin:0 auto;padding:40px 24px 80px}
+.staff-note{padding:12px 14px;border:2px solid var(--amber-dark,#a74e1d);border-radius:8px}
+#enroll-form{display:grid;gap:10px;margin:20px 0}
+#enroll-form input[type=text]{min-height:40px;padding:6px 10px}
+.staff-check{display:flex;gap:8px;align-items:center}
+.staff-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.staff-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:8px}

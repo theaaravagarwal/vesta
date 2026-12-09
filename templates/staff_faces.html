@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Staff faces · Vesta</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a74e1d'/%3E%3Cpath d='M8 8h4l4 12 4-12h4l-6 16h-4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='staff-faces.css') }}">
+</head>
+<body>
+  {% set shell_active = 'staff-faces' %}{% set shell_main = 'staff-main' %}
+  {% include '_topbar.html' %}
+  <main class="staff-main" id="staff-main" tabindex="-1">
+    <h1>Staff faces</h1>
+    <p class="staff-note" role="note"><strong>Adult staff only. Never enroll students. Photo is discarded after enrollment.</strong></p>
+    <p>Only a numeric face embedding is stored, on this machine. A staff match is an advisory note: it never lowers an event's priority or hides an event. <span id="threshold-note"></span></p>
+    <form id="enroll-form">
+      <label for="staff-name">Name</label>
+      <input id="staff-name" name="name" type="text" maxlength="80" required autocomplete="off">
+      <label for="staff-photo">Photo (JPEG or PNG, one face, 5 MB maximum)</label>
+      <input id="staff-photo" name="photo" type="file" accept="image/jpeg,image/png" required>
+      <label class="staff-check"><input id="staff-optin" name="opt_in" type="checkbox" required> Staff opt-in recorded</label>
+      <button type="submit" class="button">Enroll</button>
+    </form>
+    <p id="staff-status" role="status"></p>
+    <h2>Enrolled staff</h2>
+    <ul id="staff-list" class="staff-list"></ul>
+  </main>
+  <script src="{{ url_for('static', filename='staff-faces.js') }}" defer></script>
+</body>
+</html>

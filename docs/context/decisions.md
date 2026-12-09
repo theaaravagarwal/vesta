@@ -31,7 +31,7 @@ Repository behavior claims refer to the checked-out files and line references in
 - Scene boundaries are proposed by AI, then approved or edited with polygons. Capture time and schedules are optional; unknown time cannot imply after-hours activity.
 - Timeline review cards provide confirm/dismiss/correction/pin. Notification outbox had no external delivery integration until 2026-12-08; see the alert delivery decisions below.
 - Retention has no fixed expiry: clean under storage pressure, protecting confirmed incidents and pinned clips. Pause rather than delete protected evidence.
-- Learning means collecting reviewed corrections; no automatic identity enrollment or self-training. Future cross-camera work is incident-only path linking with uncertain matches.
+- Learning means collecting reviewed corrections; no automatic identity enrollment (superseded 2026-12-08, see below) or self-training. Future cross-camera work is incident-only path linking with uncertain matches (superseded 2026-12-08, see below).
 - Primary host runs inference and future training; those workloads share 16 GB VRAM and must be scheduled, not assumed concurrent.
 
 ## Experiment hygiene decisions (2026-09-15)
@@ -92,3 +92,27 @@ Same development splits, model and prompt as above, merge gap 4 s. The 8-frame r
 - All 8-frame false alerts on negatives were "climbing", in 9 of 67 clips.
 - This configuration is now frozen for held-out scoring. One held-out result was seen before freezing: on 2026-12-08 a host status check printed the 8-frame held-out positive score (strict precision 0.50, recall 0.35). The choice above rests only on the development numbers in this table.
 - Run artifacts: `runs/shards/neg-fps1-analysis.txt`, `runs/shards/fps-analysis.txt` (gitignored).
+
+## Identity and cross-camera reversal (2026-12-08)
+
+Team lead decision, 2026-12-08, made after research, a fact-check and an LLM council. It reverses two earlier rules, listed under "Supersedes" below. It is not legal advice.
+
+- D1 Face allowlist for adult staff only. A staff member is enrolled from one photo (for example a yearbook photo), a name, and a required "staff opt-in recorded" checkbox. Students are never enrolled. Only the embedding is stored; the photo is discarded. Each person can be deleted. Embeddings are biometric data: local only, never in logs or notices, never in API list responses.
+- D2 Person boxes carry text and an icon, never color alone: "staff match (advisory)", "person", "face too small", "face not visible". Red only when an observable event fires.
+- D3 "Looks suspicious" is not a criterion. Red comes only from observable events: restricted zone entry, dwell, climbing, unusual entry. After-hours applies only with an approved schedule and a known capture time.
+- D4 A covered face is a note only ("face not visible"). No priority change in v1.
+- D5 Display blur fails closed. The head region (top 25% of each person box) is blurred unless the track is a staff match. The blur is in the browser only; downloaded evidence stays raw and access-controlled.
+- D7 Cross-camera links are automatic and labelled "possibly the same person · auto-linked, unreviewed". A reviewer can split, merge or undo a link. Corrections persist and win. Links never carry identity.
+- D10 No staff match is shown unless a threshold is recorded in `BEHAVIOR_FACE_MATCH_THRESHOLD`; unset means never. A staff match never lowers an event's priority or hides an event.
+
+Threshold measurement (D10): LFW, 13,233 images, 5,749 identities; 87.3M impostor and 6,959 genuine comparisons; YuNet detector and SFace embedding via OpenCV. A per-comparison false-match rate of 1e-4 (a 1% false-positive identification target over a 100-person gallery) gives a cosine threshold of 0.429, with a true accept rate of 0.961. This is a 1:1 web-photo rate. It says nothing about CCTV range, angle or lighting. The variable is not set by default.
+
+Limits: `match()` is not yet called from analysis or annotation export. The enrollment page at `/staff-faces` has no admin gate beyond the app's existing access controls. Legal limits for a California private K-12 campus are in `reports/Vesta California legal limits.md` and `reports/Vesta face recognition limits.md`. Counsel review is required before any real pilot.
+
+Supersedes:
+
+- From the 2026-09-15 learning decision: "no automatic identity enrollment". Enrollment is now manual and opt-in, and never automatic.
+- From the 2026-09-15 learning decision: "Future cross-camera work is incident-only path linking with uncertain matches." Cross-camera links are now automatic, labelled unreviewed, and correctable (D7).
+- The blanket rule in `AGENTS.md` and `PRODUCT.md` against any identity claim is narrowed to match D1 and D3.
+
+See [face-allowlist.md](face-allowlist.md) and [site-map.md](site-map.md).

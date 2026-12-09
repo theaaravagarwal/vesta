@@ -92,6 +92,7 @@ class Store(BoundaryStore):
             CREATE INDEX IF NOT EXISTS boundary_sessions_camera ON boundary_sessions(camera_id,started_at DESC);
             CREATE TABLE IF NOT EXISTS boundary_event_provenance (event_id TEXT PRIMARY KEY,camera_id TEXT NOT NULL,session_id TEXT NOT NULL,epoch INTEGER NOT NULL,sequence INTEGER NOT NULL,view_revision_id TEXT NOT NULL,line_id TEXT NOT NULL,track_id TEXT NOT NULL,direction TEXT NOT NULL,source_started_at_s REAL NOT NULL,source_observed_at_s REAL NOT NULL,published_at_s REAL NOT NULL,dashboard_render_ack_received_at_s REAL,pre_frames TEXT NOT NULL,post_frames TEXT NOT NULL,tracker_model TEXT NOT NULL,evidence_partial INTEGER NOT NULL DEFAULT 0,media_timestamp_s REAL,evidence_media_timestamps TEXT NOT NULL DEFAULT '[]');
             CREATE TABLE IF NOT EXISTS boundary_session_expected_crossings (id TEXT PRIMARY KEY,session_id TEXT NOT NULL,line_id TEXT NOT NULL,start_s REAL NOT NULL,end_s REAL NOT NULL,direction TEXT NOT NULL,source_observed_at_s REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS staff_faces (id TEXT PRIMARY KEY,name TEXT NOT NULL,embedding BLOB NOT NULL,opt_in_recorded INTEGER NOT NULL,enrolled_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS boundary_session_ordinary_intervals (id TEXT PRIMARY KEY,session_id TEXT NOT NULL,start_s REAL NOT NULL,end_s REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS boundary_test_segments (id TEXT PRIMARY KEY,session_id TEXT NOT NULL,video_id TEXT NOT NULL,start_s REAL NOT NULL,end_s REAL NOT NULL);
             """)
@@ -187,6 +188,23 @@ class Store(BoundaryStore):
     def run(self, q, args=()):
         self._write(lambda c: c.execute(q, args))
 
+
+    # Staff face allowlist. Embeddings are biometric: only staff_face_embeddings() returns them.
+    def add_staff_face(self, face_id: str, name: str, embedding: bytes, opt_in: bool) -> None:
+        self.insert("staff_faces", {"id": face_id, "name": name, "embedding": embedding,
+                                    "opt_in_recorded": int(opt_in), "enrolled_at": utcnow()})
+
+    def list_staff_faces(self) -> list[dict[str, Any]]:
+        rows = self.all("SELECT id,name,opt_in_recorded,enrolled_at FROM staff_faces ORDER BY enrolled_at,id")
+        return [{**dict(r), "opt_in_recorded": bool(r["opt_in_recorded"])} for r in rows]
+
+    def staff_face_embeddings(self) -> list[tuple[str, str, bytes]]:
+        return [(r["id"], r["name"], r["embedding"]) for r in self.all("SELECT id,name,embedding FROM staff_faces")]
+
+    def delete_staff_face(self, face_id: str) -> bool:
+        before = self.one("SELECT COUNT(*) n FROM staff_faces WHERE id=?", (face_id,))["n"]
+        self.run("DELETE FROM staff_faces WHERE id=?", (face_id,))
+        return bool(before)
 
     def close(self):
         c, self._local.c = getattr(self._local, "c", None), None

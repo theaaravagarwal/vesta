@@ -14,6 +14,7 @@
     </div>
     {% endif %}
     <a class="workspace-tab workspace-link" href="/site-map"{% if shell_active == 'site-map' %} aria-current="page"{% endif %}>Site map</a>
+    <a class="workspace-tab workspace-link" href="/staff-faces"{% if shell_active == 'staff-faces' %} aria-current="page"{% endif %}>Staff faces</a>
     <a class="workspace-tab workspace-link" href="/benchmarks"{% if shell_active == 'benchmarks' %} aria-current="page"{% endif %}>Benchmarks</a>
   </nav>
   {{ shell_extra or '' }}

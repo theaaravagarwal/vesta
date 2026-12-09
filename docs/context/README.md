@@ -47,4 +47,5 @@ Frigate is a reference for event review, recording retention, and detection work
 
 - [Annotated video and fence experiments](annotated-video-and-fences.md): player behavior, approval flow, limits, and evaluation boundaries.
 
-- [Site map (slice 1)](site-map.md) — public MEVA camera positions, ground coverage, and blind spots on a top-down map.
+- [Site map (slices 1–3)](site-map.md) — public MEVA camera positions, coverage, tracks, 3D view, zones, and cross-camera links.
+- [Staff face allowlist](face-allowlist.md) — opt-in adult staff matching, threshold limits, blur, and legal notes.
