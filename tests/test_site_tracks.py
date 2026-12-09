@@ -24,6 +24,14 @@ class SiteTracksTest(unittest.TestCase):
                  "reference_clip": "2018-03-11.16-20-01.16-25-01.school.G336", "frame_offset": -210}]
         self.assertEqual(st.table_start_s(cams[1], cams, SLOT, 30), 8)
 
+    def test_clock_mismatch_fails(self):
+        cam = {"camera": "G341", "offset_precision_frames": 30}
+        st.check_clock(cam, 8, 8.9, 30)  # within 1 s + 0.5 s
+        with self.assertRaises(SystemExit):
+            st.check_clock(cam, 8, 10, 30)
+        st.check_clock(cam, 8, 10, 30, allow=True)
+        st.check_clock(cam, 8, None, 30)
+
     def test_enu(self):
         self.assertAlmostEqual(st.to_enu(*st.ORIGIN)[0], 0, 6)
         x, y = st.to_enu(st.ORIGIN[0] + 0.001, st.ORIGIN[1])

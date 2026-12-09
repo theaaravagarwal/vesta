@@ -83,6 +83,36 @@ class Api(unittest.TestCase):
         self.assertEqual(len(self.c.get(self.base).get_json()["links"]), 3)  # split undone, merge stays
         self.assertEqual(self.c.post(f"{self.base}/{lid}/undo").status_code, 404)
 
+    def test_undo_appends_dedupes_and_goes_stale(self):
+        lid = "X:1~Y:1"
+        self.c.post(f"{self.base}/{lid}/split")
+        self.c.post(f"{self.base}/merge", json={"a": "X:1", "b": "Z:1"})
+        self.c.post(f"{self.base}/merge", json={"a": "X:1", "b": "Z:1"})  # duplicate: no new entry
+        self.c.post(f"{self.base}/{lid}/undo")
+        log = json.loads((Path(self.tmp.name) / "slots" / SLOT / "link_corrections.json").read_text())
+        self.assertEqual([c["action"] for c in log], ["split", "merge", "undo"])  # history kept
+        self.assertEqual(log[2]["target"], 0)
+        self.assertEqual(self.c.get(self.base).get_json()["stale_corrections"]["count"], 0)
+        # a new tracks.json: old corrections no longer apply and are reported
+        d = Path(self.tmp.name) / "slots" / SLOT
+        (d / "tracks.json").write_text(json.dumps({"tracks": [A, B, C, trk("W:1", "W", [(60, 0, 0), (70, 1, 1)])]}))
+        r = self.c.get(self.base).get_json()
+        self.assertEqual(r["stale_corrections"]["count"], 1)
+        self.assertEqual(sorted(l["kind"] for l in r["links"]), ["handoff", "handoff"])
+
+    def test_unknown_ids_ignored(self):
+        links = auto_links([A, B])
+        gone = [{"action": "merge", "a": "X:1", "b": "Q:9", "link_id": "Q:9~X:1"}]
+        self.assertEqual(apply_corrections(links, gone, None, {"X:1", "Y:1"}), links)
+
+    def test_gates(self):
+        near = trk("Y:4", "Y", [(2, 2, 4.5), (8, 8, 4.5)])  # 4.5 m off: inside the 5 m overlap gate
+        self.assertEqual(auto_links([A, near])[0]["kind"], "overlap")
+        long = trk("Y:5", "Y", [(35, 90, 0), (40, 95, 0)])  # gap 25 s, 80 m: past the 60 m cap
+        self.assertEqual(auto_links([A, long], max_speed=10), [])
+        late = trk("Y:6", "Y", [(50, 11, 0), (60, 12, 0)])  # gap 40 s: past the 30 s gap
+        self.assertEqual(auto_links([A, late]), [])
+
     def test_errors(self):
         self.assertEqual(self.c.get("/api/site-map/2018-03-11.16-20-01/links").status_code, 404)
         self.assertEqual(self.c.get("/api/site-map/..%2f..%2fetc/links").status_code, 404)

@@ -119,6 +119,16 @@ class SlotTest(unittest.TestCase):
                          "2018-03-11.16-20-01.16-25-01.school.G336.r13.avi")
 
 
+class GroundNearTest(unittest.TestCase):
+    def test_off_grid_camera_is_nan(self):
+        from behavior.site_map import ground_near
+        grid = HeightGrid.flat(2.0, half=10, cell=1.0)
+        self.assertEqual(ground_near(grid, 0, 0), 2.0)
+        self.assertTrue(math.isnan(ground_near(grid, -50, 0)))  # west of the grid
+        self.assertTrue(math.isnan(ground_near(grid, 0, -50)))  # south of the grid
+        self.assertTrue(math.isnan(ground_near(grid, 50, 0)))
+
+
 class RouteTest(unittest.TestCase):
     def test_slot_payload_and_guards(self):
         from flask import Flask

@@ -40,6 +40,14 @@ def table_start_s(cam: dict, cams: list[dict], slot: str, fps: float) -> float |
     return clip_start_s(ref["clip"], slot) - cam["frame_offset"] / fps
 
 
+def check_clock(cam: dict, name_s: float, table_s: float | None, fps: float, allow: bool = False) -> None:
+    """Fail when the clip-name start and the clip-table start disagree by more than the table's precision + 0.5 s."""
+    tol = cam.get("offset_precision_frames", 0) / fps + 0.5
+    if table_s is not None and abs(name_s - table_s) > tol and not allow:
+        raise SystemExit(f"{cam['camera']}: clip-name start {name_s} s and clip-table start {table_s} s differ by "
+                         f"more than {tol:.2f} s; fix the data or pass --allow-clock-mismatch")
+
+
 def to_enu(lat: float, lon: float, origin=ORIGIN) -> tuple[float, float]:
     """Local tangent-plane east/north metres on the WGS84 ellipsoid."""
     a, e2 = 6378137.0, 0.00669437999014
@@ -130,7 +138,7 @@ def gps_error(tracks: list[dict], loggers: dict[str, np.ndarray], max_m: float =
                     "interpolated; logger accuracy is not published. Only x,y used (GPX ele may be orthometric)."}
 
 
-def build_tracks(root: Path, slot: str, stride: int) -> tuple[dict, dict]:
+def build_tracks(root: Path, slot: str, stride: int, allow_clock_mismatch: bool = False) -> tuple[dict, dict]:
     from behavior.boundary import ground_point
     from behavior.saved_annotations import track_saved_video
     from behavior.site_map import height_grid, image_to_ground, load_krtd
@@ -147,6 +155,7 @@ def build_tracks(root: Path, slot: str, stride: int) -> tuple[dict, dict]:
         cap.release()
         off = clip_start_s(c["clip"], slot)
         alt = table_start_s(c, meta["cameras"], slot, fps)
+        check_clock(c, off, alt, fps, allow_clock_mismatch)
         info[c["camera"]] = {"clip": c["clip"], "time_offset_s": off, "fps": fps}
         cam = load_krtd(root / "krtd" / c["krtd"], c["camera"], (w, h))
         t0 = time.time()
@@ -177,9 +186,10 @@ def main():
     ap.add_argument("--slot", required=True)
     ap.add_argument("--root", default="runtime/meva")
     ap.add_argument("--stride", type=int, default=1, help="keep every Nth ~5 Hz point")
+    ap.add_argument("--allow-clock-mismatch", action="store_true", help="accept filename vs clip-table start disagreement")
     a = ap.parse_args()
     root = Path(a.root)
-    out, runtime = build_tracks(root, a.slot, a.stride)
+    out, runtime = build_tracks(root, a.slot, a.stride, a.allow_clock_mismatch)
     sdir = root / "slots" / a.slot
     (sdir / "tracks.json").write_text(json.dumps(out, separators=(",", ":")))
     gpx = root / "gps" / f"{a.slot}.gpx"

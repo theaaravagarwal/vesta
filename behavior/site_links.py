@@ -5,17 +5,21 @@ anyone. Corrections (split / merge) are stored per slot and always win.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 import numpy as np
 
 SLOT_RE = re.compile(r"^\d{4}-\d\d-\d\d\.\d\d-\d\d-\d\d$")
-POSITION_SLACK_M = 3.0  # allowance for position error on handoffs
+POSITION_SLACK_M = 5.0  # allowance for ground error on handoffs (GPS check: median 2.4 m, p90 6.6 m)
+# ponytail: one process, one lock; several workers need a file lock (fcntl.flock) around load-modify-save
+_LOCK = threading.Lock()
 
 
 def link_id(a: str, b: str) -> str:
@@ -43,9 +47,11 @@ def _cosine(appearance, a, b):
     return float(va @ vb / ((np.linalg.norm(va) * np.linalg.norm(vb)) or 1.0))
 
 
-def auto_links(tracks, *, max_speed=None, max_gap_s=60, overlap_dist=None, appearance=None, min_similarity=0.6):
+def auto_links(tracks, *, max_speed=None, max_gap_s=None, overlap_dist=None, max_handoff_m=None, appearance=None, min_similarity=0.6):
     max_speed = float(os.getenv("BEHAVIOR_LINK_MAX_SPEED", 2.0)) if max_speed is None else max_speed
-    overlap_dist = float(os.getenv("BEHAVIOR_LINK_OVERLAP_M", 2.0)) if overlap_dist is None else overlap_dist
+    overlap_dist = float(os.getenv("BEHAVIOR_LINK_OVERLAP_M", 5.0)) if overlap_dist is None else overlap_dist
+    max_gap_s = float(os.getenv("BEHAVIOR_LINK_MAX_GAP_S", 30)) if max_gap_s is None else max_gap_s
+    max_handoff_m = float(os.getenv("BEHAVIOR_LINK_MAX_HANDOFF_M", 60)) if max_handoff_m is None else max_handoff_m
     data = _prep(tracks)
     ids = sorted(data, key=lambda i: (data[i][1][0, 0], i))  # by start time
     cands = []
@@ -63,7 +69,7 @@ def auto_links(tracks, *, max_speed=None, max_gap_s=60, overlap_dist=None, appea
                 if gap > max_gap_s:
                     continue
                 dist = float(np.linalg.norm(pb[0, 1:] - pa[-1, 1:]))
-                if dist > max_speed * gap + POSITION_SLACK_M:
+                if dist > min(max_speed * gap + POSITION_SLACK_M, max_handoff_m):
                     continue
                 kind = "handoff"
             else:  # overlap in time
@@ -89,12 +95,35 @@ def auto_links(tracks, *, max_speed=None, max_gap_s=60, overlap_dist=None, appea
     return links
 
 
-def apply_corrections(links, corrections):
+def tracks_fingerprint(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _active(corrections):
+    """Action entries not undone, as (index, entry), in log order."""
+    undone = {c.get("target") for c in corrections if c.get("action") == "undo"}
+    return [(i, c) for i, c in enumerate(corrections) if c.get("action") in ("split", "merge") and i not in undone]
+
+
+def _ids(c):
+    return c["link_id"].split("~") if c["action"] == "split" else [c["a"], c["b"]]
+
+
+def live_corrections(corrections, fingerprint=None, known=None):
+    """(live, stale): stale were made on another tracks.json or name tracks that no longer exist."""
+    live, stale = [], []
+    for _, c in _active(corrections):
+        ok = (fingerprint is None or c.get("tracks") == fingerprint) and (known is None or all(i in known for i in _ids(c)))
+        (live if ok else stale).append(c)
+    return live, stale
+
+
+def apply_corrections(links, corrections, fingerprint=None, known=None):
     out = {l["id"]: l for l in links}
-    for c in corrections:  # chronological: the latest action on a pair wins
+    for c in live_corrections(corrections, fingerprint, known)[0]:  # the latest action on a pair wins
         if c["action"] == "split":
             out.pop(c["link_id"], None)
-        elif c["action"] == "merge":
+        else:
             lid = link_id(c["a"], c["b"])
             a, b = sorted((c["a"], c["b"]))
             out[lid] = {"id": lid, "a": a, "b": b, "kind": "manual", "gap_s": None, "distance_m": None,
@@ -177,49 +206,63 @@ def register_site_links(app, root):
         if not SLOT_RE.match(slot):
             abort(404)
         try:
-            return json.loads((root / "slots" / slot / "tracks.json").read_text())["tracks"]
+            raw = (root / "slots" / slot / "tracks.json").read_bytes()
+            return json.loads(raw)["tracks"], tracks_fingerprint(raw)
         except (FileNotFoundError, ValueError, KeyError):
             abort(404)
 
-    def result(slot, tracks, corrections):
-        links = apply_corrections(auto_links(tracks), corrections)
-        return {"links": links, "paths": paths(tracks, links), "corrections": corrections}
+    def result(tracks, fp, corrections):
+        known = {t["id"] for t in tracks}
+        links = apply_corrections(auto_links(tracks), corrections, fp, known)
+        stale = live_corrections(corrections, fp, known)[1]
+        return {"links": links, "paths": paths(tracks, links), "corrections": corrections,
+                "stale_corrections": {"count": len(stale), "items": stale}}
 
-    def record(slot, tracks, entry, drop=None):
-        corrections = [c for c in load_corrections(root, slot) if c.get("link_id") != drop and c != entry]
-        if entry:
-            corrections.append(dict(entry, at=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
-        save_corrections(root, slot, corrections)
-        return jsonify(result(slot, tracks, corrections))
+    def record(slot, tracks, fp, entry):
+        corrections = load_corrections(root, slot)
+        last = [c for _, c in _active(corrections) if c.get("link_id") == entry.get("link_id")][-1:]
+        if entry["action"] == "undo" or not (last and last[0].get("tracks") == fp and
+                                             {k: v for k, v in last[0].items() if k not in ("at", "by")} == dict(entry, tracks=fp)):
+            stamp = {"tracks": fp} if entry["action"] != "undo" else {}
+            access = app.config.get("BEHAVIOR_TAILSCALE_ACCESS")
+            if access and access.enabled and request.headers.get("Tailscale-User-Login"):
+                stamp["by"] = request.headers["Tailscale-User-Login"]  # set by Tailscale Serve, checked in before_request
+            corrections.append(dict(entry, **stamp, at=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
+            save_corrections(root, slot, corrections)
+        return jsonify(result(tracks, fp, corrections))
 
     @bp.get("/api/site-map/<slot>/links")
     def site_links(slot):
-        tracks = tracks_for(slot)
-        return jsonify(result(slot, tracks, load_corrections(root, slot)))
+        tracks, fp = tracks_for(slot)
+        return jsonify(result(tracks, fp, load_corrections(root, slot)))
 
     @bp.post("/api/site-map/<slot>/links/<lid>/split")
     def site_link_split(slot, lid):
-        tracks = tracks_for(slot)
-        current = apply_corrections(auto_links(tracks), load_corrections(root, slot))
-        if lid not in {l["id"] for l in current}:
-            abort(404)
-        return record(slot, tracks, {"action": "split", "link_id": lid})
+        tracks, fp = tracks_for(slot)
+        with _LOCK:
+            current = apply_corrections(auto_links(tracks), load_corrections(root, slot), fp, {t["id"] for t in tracks})
+            if lid not in {l["id"] for l in current}:
+                abort(404)
+            return record(slot, tracks, fp, {"action": "split", "link_id": lid})
 
     @bp.post("/api/site-map/<slot>/links/merge")
     def site_link_merge(slot):
-        tracks = tracks_for(slot)
+        tracks, fp = tracks_for(slot)
         body = request.get_json(silent=True) or {}
         a, b = body.get("a"), body.get("b")
         known = {t["id"] for t in tracks}
         if a not in known or b not in known or a == b:
             return jsonify({"error": "a and b must be two different known track ids"}), 400
-        return record(slot, tracks, {"action": "merge", "a": a, "b": b, "link_id": link_id(a, b)})
+        with _LOCK:
+            return record(slot, tracks, fp, {"action": "merge", "a": a, "b": b, "link_id": link_id(a, b)})
 
     @bp.post("/api/site-map/<slot>/links/<lid>/undo")
     def site_link_undo(slot, lid):
-        tracks = tracks_for(slot)
-        if not any(c.get("link_id") == lid for c in load_corrections(root, slot)):
-            abort(404)
-        return record(slot, tracks, None, drop=lid)
+        tracks, fp = tracks_for(slot)
+        with _LOCK:
+            hits = [i for i, c in _active(load_corrections(root, slot)) if c.get("link_id") == lid]
+            if not hits:
+                abort(404)
+            return record(slot, tracks, fp, {"action": "undo", "target": hits[-1], "link_id": lid})
 
     app.register_blueprint(bp)

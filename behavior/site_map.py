@@ -11,6 +11,7 @@ import math
 import os
 import re
 import tempfile
+import threading
 from datetime import datetime, timezone
 from dataclasses import dataclass
 from pathlib import Path
@@ -189,6 +190,16 @@ def ground_png(grid: HeightGrid) -> bytes:
     return cv2.imencode(".png", rgba)[1].tobytes()
 
 
+def ground_near(grid: HeightGrid, x: float, y: float, r: int = 5) -> float:
+    """Lowest known surface within r cells of (x, y); NaN if the point is off the grid or the area is unknown."""
+    i, j = int((x - grid.origin[0]) // grid.cell), int((y - grid.origin[1]) // grid.cell)
+    nx, ny = grid.z.shape
+    if not (0 <= i < nx and 0 <= j < ny):
+        return math.nan
+    near = grid.z[max(0, i - r):i + r + 1, max(0, j - r):j + r + 1]
+    return float(np.nanmin(near)) if np.isfinite(near).any() else math.nan
+
+
 def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = 60.0) -> dict:
     record = json.loads((root / "slots" / slot / "slot.json").read_text())
     cameras, mask = [], np.zeros(grid.z.shape[::-1], np.uint8)
@@ -200,9 +211,7 @@ def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = 60.
         cells = np.array([[(x - grid.origin[0]) / grid.cell, (y - grid.origin[1]) / grid.cell] for x, y in fov], np.int32)
         cv2.fillPoly(mask, [cells], 1)
         c = cam.center
-        i, j = int((c[0] - grid.origin[0]) // grid.cell), int((c[1] - grid.origin[1]) // grid.cell)
-        near = grid.z[max(0, i - 5):i + 6, max(0, j - 5):j + 6]
-        ground = float(np.nanmin(near)) if np.isfinite(near).any() else math.nan
+        ground = ground_near(grid, c[0], c[1])
         cameras.append({"name": cam.name, "clip": row["clip"], "camera_set": row["camera_set"],
                         "center": [round(float(v), 2) for v in c], "fov": fov,
                         "height_above_ground_m": None if math.isnan(ground) else round(float(c[2]) - ground, 1)})
@@ -220,6 +229,8 @@ def slot_payload(root: Path, slot: str, grid: HeightGrid, max_range: float = 60.
     }
 
 
+# ponytail: one process, one lock; several workers need a file lock (fcntl.flock) around load-modify-save
+_ZONE_LOCK = threading.Lock()
 ZONE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 
@@ -339,23 +350,26 @@ def register_site_map(app, root: Path):
             return jsonify({"error": str(exc)}), 400
         except FileNotFoundError:
             abort(404)
-        zones = [z for z in load_zones(root) if z["id"] != zid]
-        zone = {"id": zid, "name": name, "kind": "restricted", "polygon": poly, "status": "draft",
-                "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        save_zones(root, zones + [zone])  # editing always returns a zone to draft
+        with _ZONE_LOCK:
+            zones = [z for z in load_zones(root) if z["id"] != zid]
+            zone = {"id": zid, "name": name, "kind": "restricted", "polygon": poly, "status": "draft",
+                    "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            save_zones(root, zones + [zone])  # editing always returns a zone to draft
         return jsonify(zone)
 
     @bp.post("/api/site-map/zones/<zid>/approve")
     def site_map_zone_approve(zid):
-        zones, zone = zone_or_404(zid)
-        zone.update(status="approved", updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        save_zones(root, zones)
+        with _ZONE_LOCK:
+            zones, zone = zone_or_404(zid)
+            zone.update(status="approved", updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            save_zones(root, zones)
         return jsonify(zone)
 
     @bp.delete("/api/site-map/zones/<zid>")
     def site_map_zone_delete(zid):
-        zones, zone = zone_or_404(zid)
-        save_zones(root, [z for z in zones if z is not zone])
+        with _ZONE_LOCK:
+            zones, zone = zone_or_404(zid)
+            save_zones(root, [z for z in zones if z is not zone])
         return jsonify({"deleted": zid})
 
     @bp.get("/api/site-map/<slot>")
