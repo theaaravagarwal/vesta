@@ -853,6 +853,8 @@ def main(argv: list[str] | None = None) -> int:
     score_parser.add_argument("manifest", type=Path)
     score_parser.add_argument("predictions", type=Path)
     score_parser.add_argument("--output", type=Path)
+    score_parser.add_argument("--point-tolerance-s", type=float, default=0.0,
+                              help="seconds a point prediction may fall outside a labelled interval")
     run_parser = sub.add_parser("run", help="run the isolated collector path; never uploads media")
     run_parser.add_argument("manifest", type=Path)
     run_parser.add_argument("--runtime", type=Path, required=True)
@@ -894,7 +896,7 @@ def main(argv: list[str] | None = None) -> int:
         print("valid")
         return 0
     if args.command == "score":
-        result = score_replay(_load(args.manifest), _load(args.predictions))
+        result = score_replay(_load(args.manifest), _load(args.predictions), point_tolerance_s=args.point_tolerance_s)
         encoded = json.dumps(result, indent=2) + "\n"
         if args.output:
             args.output.write_text(encoded)

@@ -117,6 +117,13 @@ class ReplayScoringTests(unittest.TestCase):
         prediction[0]["direction"] = "either"
         self.assertEqual(match_crossings(truth, prediction), [])
 
+    def test_point_tolerance_widens_point_in_interval_match(self):
+        truth = [{"source_id":"s", "view_id":"v", "camera_id":"c", "session_id":"x", "line_id":"l", "direction":"b_to_a", "start_s":2, "end_s":4}]
+        point = [dict(truth[0], start_s=4.5, end_s=4.5)]
+        self.assertEqual(match_crossings(truth, point), [])
+        self.assertEqual(match_crossings(truth, point, point_tolerance_s=0.5), [(0, 0)])
+        self.assertEqual(match_crossings(truth, point, point_tolerance_s=0.4), [])
+
     def test_per_view_recall_and_ordinary_false_alert_rate_are_independent_gates(self):
         plan, predictions = qualification_plan_and_predictions()
         predictions["clip_view_2"]["events"] = predictions["clip_view_2"]["events"][:-4]

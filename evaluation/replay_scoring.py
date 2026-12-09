@@ -61,7 +61,8 @@ def _same_context(expected: dict[str, Any], predicted: dict[str, Any]) -> bool:
     return all(isinstance(expected.get(key), str) and expected[key] == predicted.get(key) for key in CONTEXT_FIELDS)
 
 
-def match_crossings(expected: list[dict[str, Any]], predicted: list[dict[str, Any]], threshold: float = 0.3) -> list[tuple[int, int]]:
+def match_crossings(expected: list[dict[str, Any]], predicted: list[dict[str, Any]], threshold: float = 0.3,
+                   point_tolerance_s: float = 0.0) -> list[tuple[int, int]]:
     """One-to-one matches that require full provenance, direction, and overlap."""
     if not 0 < threshold <= 1:
         raise ValueError("threshold must be in (0, 1]")
@@ -71,7 +72,7 @@ def match_crossings(expected: list[dict[str, Any]], predicted: list[dict[str, An
         point = prediction if prediction["start_s"] == prediction["end_s"] else truth if truth["start_s"] == truth["end_s"] else None
         if point is not None:
             other = truth if point is prediction else prediction
-            return other["start_s"] <= point["start_s"] <= other["end_s"]
+            return other["start_s"] - point_tolerance_s <= point["start_s"] <= other["end_s"] + point_tolerance_s
         return temporal_iou(prediction, truth) >= threshold
     edges = [[truth_index for truth_index, truth in enumerate(expected)
               if _same_context(truth, prediction)
@@ -221,7 +222,8 @@ def _qualification_source_bounds(clip: dict[str, Any]) -> tuple[float, float] | 
     return float(start), float(end)
 
 
-def score_qualification(plan: dict[str, Any], predictions: dict[str, Any], *, threshold: float = 0.3) -> dict[str, Any]:
+def score_qualification(plan: dict[str, Any], predictions: dict[str, Any], *, threshold: float = 0.3,
+                        point_tolerance_s: float = 0.0) -> dict[str, Any]:
     """Apply the accepted fail-closed, held-out qualification contract.
 
     The plan supplies the frozen source PTS for every expected crossing.  The
@@ -342,7 +344,7 @@ def score_qualification(plan: dict[str, Any], predictions: dict[str, Any], *, th
             audit_ok = False
             continue
 
-        matches = match_crossings(truth, events, threshold)
+        matches = match_crossings(truth, events, threshold, point_tolerance_s)
         matched_predictions = {prediction_index for _, prediction_index in matches}
         matches_by_view[view_id] = matches_by_view.get(view_id, 0) + len(matches)
         all_unmatched_by_view[view_id] = all_unmatched_by_view.get(view_id, 0) + len(events) - len(matches)
@@ -427,7 +429,8 @@ def score_qualification(plan: dict[str, Any], predictions: dict[str, Any], *, th
     }
 
 
-def score_replay(plan: dict[str, Any], predictions: dict[str, Any], *, threshold: float = 0.3) -> dict[str, Any]:
+def score_replay(plan: dict[str, Any], predictions: dict[str, Any], *, threshold: float = 0.3,
+                 point_tolerance_s: float = 0.0) -> dict[str, Any]:
     """Score a frozen replay artifact without converting absent evidence into negatives."""
     # Lazy import keeps this helper importable by replay_benchmark itself.
     from .replay_benchmark import validate_replay_plan
@@ -475,7 +478,7 @@ def score_replay(plan: dict[str, Any], predictions: dict[str, Any], *, threshold
             excluded_truth += len(truth_all) - len(truth)
             excluded_predictions += sum(_overlaps(event, uncertainty) for event in events)
             events = [event for event in events if not _overlaps(event, uncertainty)]
-            pairs = match_crossings(truth, events, threshold)
+            pairs = match_crossings(truth, events, threshold, point_tolerance_s)
             pair_predictions = {index for _, index in pairs}
             tp += len(pairs); fp += len(events) - len(pairs); fn += len(truth) - len(pairs)
             if clip.get("split") == "held_out":
@@ -513,7 +516,7 @@ def score_replay(plan: dict[str, Any], predictions: dict[str, Any], *, threshold
              "heldout_crossings_matched_at_least_90_percent": heldout_expected >= 20 and heldout_matched / heldout_expected >= .9,
              "heldout_ordinary_valid_exposure_at_least_1h": gate_ordinary_valid >= 3600,
              "heldout_ordinary_false_alerts_at_most_3": gate_ordinary_false_alerts <= 3}
-    qualification = score_qualification(plan, predictions, threshold=threshold)
+    qualification = score_qualification(plan, predictions, threshold=threshold, point_tolerance_s=point_tolerance_s)
     passed = qualification["passed"]
     return {"input_sha256": freeze_input_sha256(plan, predictions), "passed": passed, "ready": passed,
             "operational_completed": not invalid and bool(clips), "gates": qualification["gates"], "qualification": qualification,
