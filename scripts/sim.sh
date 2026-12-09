@@ -22,7 +22,7 @@ export BEHAVIOR_TAILSCALE_AUTH=0 VESTA_EXPERIMENT_RUNTIME=$RT \
 PY=$ROOT/.venv/bin/python
 "$ROOT/.venv/bin/gunicorn" --bind 127.0.0.1:$PORT --workers 1 --threads 4 --timeout 900 \
   --chdir "$ROOT/evaluation" "serve:create_app()" > "$OUT/server.log" 2>&1 &
-SERVER=$!; trap 'kill $SERVER 2>/dev/null' EXIT
+SERVER=$!; trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null' EXIT
 for _ in $(seq 60); do curl -sf "http://127.0.0.1:$PORT/api/system" >/dev/null && break; sleep 1; done
 cd "$ROOT"
 START=$(date +%s)
@@ -38,8 +38,9 @@ for name in ("score.json", "score-any-action.json"):
     print(name, {k: d.get(k) for k in ("true_positive", "false_positive", "false_negative", "precision", "recall", "failed_predictions")})
 EOF
 mkdir -p "$OUT/candidates"
-for V in $(sqlite3 "$RT/behavior.sqlite3" "SELECT id FROM videos" 2>/dev/null); do
+for V in $("$PY" -c 'import sqlite3,sys;[print(r[0]) for r in sqlite3.connect(sys.argv[1]).execute("SELECT id FROM videos")]' "$RT/behavior.sqlite3" 2>/dev/null); do
   "$PY" -m evaluation.export_candidates "$V" --db "$RT/behavior.sqlite3" --output "$OUT/candidates/$V.json" >/dev/null || true
 done
-curl -s --max-time 5 "${OLLAMA_URL:-http://127.0.0.1:11434}/api/ps" > "$OUT/ollama-ps.json" || true
+VLM_URL=${BEHAVIOR_VLM_BASE_URL:-${LLAMACPP_BASE_URL:-http://127.0.0.1:8078}}
+curl -s --max-time 5 "${VLM_URL%/v1}/api/ps" > "$OUT/ollama-ps.json" || true
 echo DONE > "$OUT/status"
