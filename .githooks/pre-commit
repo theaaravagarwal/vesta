@@ -6,13 +6,13 @@ set -e
 staged=$(git diff --cached --name-only --diff-filter=AM)
 [ -z "$staged" ] && exit 0
 
-if git diff --cached -U0 -- $staged | grep -E '^\+[^+]' | grep -vi placeholder \
+if git diff --cached -U0 --diff-filter=AM | grep -E '^\+[^+]' | grep -vi placeholder \
    | grep -nEi 'rtsp://[^/ "]*:[^/ "]*@|(api|auth)[_-]?(key|token)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY'; then
   echo "pre-commit: possible secret in staged diff (above). Use a placeholder." >&2
   exit 1
 fi
 
-for f in $staged; do
+printf '%s\n' "$staged" | while IFS= read -r f; do
   size=$(wc -c < "$f")
   if [ "$size" -gt 5000000 ]; then
     echo "pre-commit: $f is $size bytes; keep artifacts out of git (see .gitignore)." >&2
