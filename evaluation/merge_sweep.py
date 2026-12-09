@@ -9,6 +9,10 @@ say, only how the recorded output would have been grouped.
 
   python evaluation/merge_sweep.py datasets/uca-development-v3.json \\
       runs/focus-off-2-predictions.json --gaps 0 0.5 1 2 4
+
+Pre-gate candidates from scripts/sim.sh (--gate off shows what the keyword gate drops):
+
+  python evaluation/merge_sweep.py MANIFEST --from-candidates OUT/candidates --gate off
 """
 
 from __future__ import annotations
@@ -73,20 +77,48 @@ def sweep(manifest: dict, predictions: dict, gaps, threshold: float = 0.3) -> li
     return rows
 
 
+def predictions_from_candidates(manifest: dict, directory: Path, gate: str = "as-run") -> dict:
+    """Build predictions from export_candidates files, matched by video name.
+
+    ``as-run`` keeps what the keyword gate accepted; ``off`` keeps every
+    candidate the model produced. Clips without a file are left out.
+    """
+    by_name = {Path(c["path"]).name: c["id"] for c in manifest["clips"]}
+    predictions = {}
+    for f in sorted(Path(directory).glob("*.json")):
+        data = json.loads(f.read_text())
+        cid = by_name.get(data.get("video", {}).get("name"))
+        if cid is None:
+            continue
+        events = [
+            c
+            for c in data.get("candidates", [])
+            if gate == "off" or c.get("decision") == "accepted"
+        ]
+        predictions[cid] = {"status": "done", "events": events}
+    return predictions
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("manifest", type=Path)
-    p.add_argument("predictions", type=Path)
+    p.add_argument("predictions", type=Path, nargs="?")
+    p.add_argument("--from-candidates", type=Path, metavar="DIR")
+    p.add_argument("--gate", choices=["as-run", "off"], default="as-run")
     p.add_argument("--gaps", type=float, nargs="+", default=[0, 0.5, 1, 2, 4])
     p.add_argument("--iou", type=float, default=0.3)
     p.add_argument("--out", type=Path)
     a = p.parse_args()
-    rows = sweep(
-        json.loads(a.manifest.read_text()),
-        json.loads(a.predictions.read_text()),
-        a.gaps,
-        a.iou,
-    )
+    manifest = json.loads(a.manifest.read_text())
+    if a.from_candidates:
+        predictions = predictions_from_candidates(manifest, a.from_candidates, a.gate)
+        kept = sum(len(v["events"]) for v in predictions.values())
+        print(f"gate={a.gate}: kept {kept} candidates from {len(predictions)} clips")
+    elif a.predictions:
+        predictions = json.loads(a.predictions.read_text())
+    else:
+        p.error("give predictions or --from-candidates DIR")
+    rows = sweep(manifest, predictions, a.gaps, a.iou)
     header = f"{'gap_s':>6} {'cands':>6} {'exactTP':>8} {'agnTP':>6} {'agnFP':>6} {'agnPrec':>8} {'agnRec':>7}"
     print(header)
     for r in rows:
@@ -104,7 +136,8 @@ def main():
             json.dumps(
                 {
                     "manifest": str(a.manifest),
-                    "predictions": str(a.predictions),
+                    "predictions": str(a.predictions or a.from_candidates),
+                    "gate": a.gate if a.from_candidates else None,
                     "temporal_iou_threshold": a.iou,
                     "note": "Offline re-merge of recorded events; no inference was run.",
                     "rows": rows,

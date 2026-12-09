@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from evaluation.metrics import match_events, score, validate_manifest
-from evaluation.merge_sweep import sweep
+from evaluation.merge_sweep import predictions_from_candidates, sweep
 from evaluation.record_run import build, clip_summary
 
 
@@ -353,3 +353,45 @@ class ExperimentAppTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CandidateSweepTests(unittest.TestCase):
+    def test_gate_off_keeps_rejected_candidates(self):
+        def clip(cid, name, ev):
+            return {
+                "id": cid, "source_url": "https://example.test/" + cid,
+                "license": "CC-BY-4.0", "session_group": "d", "split": "held_out",
+                "path": "dir/" + name, "duration_s": 60, "label_status": "reviewed",
+                "events": ev,
+            }
+
+        def cand(decision, start, end):
+            return {"action": "climbing", "start_s": start, "end_s": end,
+                    "decision": decision, "reason": "r", "description": "d"}
+
+        manifest = {"schema_version": 1, "clips": [
+            clip("a", "a.mp4", [{"action": "climbing", "start_s": 10, "end_s": 20}]),
+            clip("b", "b.mp4", [{"action": "climbing", "start_s": 30, "end_s": 40}]),
+            clip("c", "c.mp4", []),
+        ]}
+        files = {
+            "a": {"video": {"name": "a.mp4"}, "candidates": [cand("accepted", 10, 20)]},
+            "b": {"video": {"name": "b.mp4"},
+                  "candidates": [cand("rejected", 30, 40), cand("rejected", 50, 55)]},
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for k, v in files.items():
+                (Path(d) / f"{k}.json").write_text(json.dumps(v))
+            on = predictions_from_candidates(manifest, Path(d))
+            off = predictions_from_candidates(manifest, Path(d), "off")
+        self.assertEqual(sorted(on), ["a", "b"])  # c has no file, omitted
+        self.assertEqual(on["b"]["events"], [])
+        self.assertEqual(sorted(off), ["a", "b"])
+        self.assertEqual(sum(len(v["events"]) for v in off.values()), 3)
+        r_on = sweep(manifest, on, [0])[0]
+        r_off = sweep(manifest, off, [0])[0]
+        self.assertEqual(r_on["candidates"], 1)
+        self.assertEqual(r_off["candidates"], 3)
+        self.assertGreaterEqual(r_off["action_agnostic_recall"], r_on["action_agnostic_recall"])
+        self.assertEqual(r_on["action_agnostic_true_positive"], 1)
+        self.assertEqual(r_off["action_agnostic_true_positive"], 2)
