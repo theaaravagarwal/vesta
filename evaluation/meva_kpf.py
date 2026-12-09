@@ -87,11 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     segments = windows(acts, args.length_s, duration)[: args.max_segments]
     for i, seg in enumerate(segments):
         stem = out / f"seg{i:02d}"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(seg["start_s"]), "-i", str(source),
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(seg["start_s"]), "-i", str(source),
                         "-t", str(args.length_s), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
                         f"{stem}.mp4"], check=True)
         # 15 frames (one per 2 s) tiled 5x3 at 384 px each: one image a reviewer can read.
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{stem}.mp4", "-vf",
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", f"{stem}.mp4", "-vf",
                         "fps=0.5,scale=384:-2,tile=5x3", "-frames:v", "1", f"{stem}-sheet.jpg"], check=True)
         seg.update(id=f"meva-{args.basename.split('.')[-1].lower()}-{date}-{times}-s{i:02d}",
                    path=str(Path(f"{stem}.mp4")), sheet=str(Path(f"{stem}-sheet.jpg")),
