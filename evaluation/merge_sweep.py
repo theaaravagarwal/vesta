@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from behavior import _merge
+from behavior.worker import is_stair_climb
 
 try:  # invoked as a script from the repository root, or imported as a module
     from metrics import score
@@ -66,6 +67,8 @@ def sweep(manifest: dict, predictions: dict, gaps, threshold: float = 0.3) -> li
                     len(v["events"]) for c, v in merged.items() if c != "run"
                 ),
                 "action_aware_true_positive": exact["true_positive"],
+                "action_aware_false_positive": exact["false_positive"],
+                "action_aware_false_negative": exact["false_negative"],
                 "action_agnostic_true_positive": agnostic["true_positive"],
                 "action_agnostic_false_positive": agnostic["false_positive"],
                 "action_agnostic_precision": agnostic["precision"],
@@ -99,6 +102,21 @@ def predictions_from_candidates(manifest: dict, directory: Path, gate: str = "as
     return predictions
 
 
+def _print(rows):
+    header = f"{'gap_s':>6} {'cands':>6} {'exactTP':>8} {'exFP':>5} {'exFN':>5} {'agnTP':>6} {'agnFP':>6} {'agnPrec':>8} {'agnRec':>7}"
+    print(header)
+    for r in rows:
+        precision = r["action_agnostic_precision"]
+        recall = r["action_agnostic_recall"]
+        print(
+            f"{r['gap_s']:>6g} {r['candidates']:>6} {r['action_aware_true_positive']:>8} "
+            f"{r['action_aware_false_positive']:>5} {r['action_aware_false_negative']:>5} "
+            f"{r['action_agnostic_true_positive']:>6} {r['action_agnostic_false_positive']:>6} "
+            f"{'n/a' if precision is None else format(precision, '.3f'):>8} "
+            f"{'n/a' if recall is None else format(recall, '.3f'):>7}"
+        )
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("manifest", type=Path)
@@ -106,6 +124,7 @@ def main():
     p.add_argument("--from-candidates", type=Path, metavar="DIR")
     p.add_argument("--gate", choices=["as-run", "off"], default="as-run")
     p.add_argument("--gaps", type=float, nargs="+", default=[0, 0.5, 1, 2, 4])
+    p.add_argument("--demote-stairs", action="store_true", help="also score notify level: climbing events that is_stair_climb flags are kept as candidates but send no alert")
     p.add_argument("--iou", type=float, default=0.3)
     p.add_argument("--out", type=Path)
     a = p.parse_args()
@@ -119,17 +138,16 @@ def main():
     else:
         p.error("give predictions or --from-candidates DIR")
     rows = sweep(manifest, predictions, a.gaps, a.iou)
-    header = f"{'gap_s':>6} {'cands':>6} {'exactTP':>8} {'agnTP':>6} {'agnFP':>6} {'agnPrec':>8} {'agnRec':>7}"
-    print(header)
-    for r in rows:
-        precision = r["action_agnostic_precision"]
-        recall = r["action_agnostic_recall"]
-        print(
-            f"{r['gap_s']:>6g} {r['candidates']:>6} {r['action_aware_true_positive']:>8} "
-            f"{r['action_agnostic_true_positive']:>6} {r['action_agnostic_false_positive']:>6} "
-            f"{'n/a' if precision is None else format(precision, '.3f'):>8} "
-            f"{'n/a' if recall is None else format(recall, '.3f'):>7}"
-        )
+    views = [("candidates (timeline)", rows)]
+    if a.demote_stairs:
+        notify = {
+            c: v if c == "run" else {**v, "events": [e for e in v["events"] if not (e["action"] == "climbing" and is_stair_climb(_mergeable(e)))]}
+            for c, v in predictions.items()
+        }
+        views.append(("notify (stair-demoted events send no alert)", sweep(manifest, notify, a.gaps, a.iou)))
+    for title, vrows in views:
+        print(title)
+        _print(vrows)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(
@@ -141,6 +159,7 @@ def main():
                     "temporal_iou_threshold": a.iou,
                     "note": "Offline re-merge of recorded events; no inference was run.",
                     "rows": rows,
+                    **({"notify_rows": views[1][1]} if len(views) > 1 else {}),
                 },
                 indent=1,
             )

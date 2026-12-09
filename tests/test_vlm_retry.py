@@ -160,8 +160,8 @@ class SamplingFlagTests(unittest.TestCase):
         with patch.object(az, "SAMPLE_FPS", 2.0):
             base = w.config_version()
         with patch.object(az, "SAMPLE_FPS", 2.0), patch.object(az, "TRACK_SAMPLING", "even"):
-            self.assertEqual(w.config_version(), base.replace("-evidence2", "-trackeven-evidence2"))
+            self.assertEqual(w.config_version(), base.replace("-stairsdemote-evidence2", "-trackeven-stairsdemote-evidence2"))
         with patch.object(az, "SAMPLE_FPS", 2.0), patch.object(az, "FRAME_WIDTH", 640):
-            self.assertEqual(w.config_version(), base.replace("-evidence2", "-w640-evidence2"))
+            self.assertEqual(w.config_version(), base.replace("-stairsdemote-evidence2", "-w640-stairsdemote-evidence2"))
         with patch.object(az, "SAMPLE_FPS", 1.0):
-            self.assertEqual(w.config_version(), base.replace("-evidence2", "-fps1-evidence2"))
+            self.assertEqual(w.config_version(), base.replace("-stairsdemote-evidence2", "-fps1-stairsdemote-evidence2"))

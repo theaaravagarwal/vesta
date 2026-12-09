@@ -27,6 +27,11 @@ FOCUS_VIEW = os.getenv("BEHAVIOR_FOCUS_VIEW", "0").strip() == "1"
 # Opt-in: skip the VLM for windows with no tracked person. Saves GPU time but makes
 # detector misses unrecoverable; measure recall on a labeled set before enabling.
 REQUIRE_PERSON = os.environ.get("BEHAVIOR_VLM_REQUIRE_PERSON", "0") == "1"
+# Default on since 2026-12-09 (BEHAVIOR_CLIMB_STAIR_VETO=0 disables): a "climbing" candidate whose own text says
+# the person is on stairs stays in the review timeline with a note but sends no notification.
+# Every dev false alert on routine footage was a staircase.
+STAIRS_NOTE = "Stairs mentioned: likely routine stair use; check before acting."
+CLIMB_STAIR_VETO = os.environ.get("BEHAVIOR_CLIMB_STAIR_VETO", "1") == "1"
 # One continuous action is reported once per overlapping window, so the same
 # action resuming within a short gap is one candidate rather than several.  Zero
 # keeps the previous overlap-only behavior.
@@ -43,7 +48,8 @@ def config_version() -> str:
     return (policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "")
             + (f"-track{_az.TRACK_SAMPLING}" if _az.TRACK_SAMPLING != "first" else "")
             + (f"-w{_az.FRAME_WIDTH}" if _az.FRAME_WIDTH else "")
-            + (f"-fps{_az.SAMPLE_FPS:g}" if _az.SAMPLE_FPS != 2.0 else "") + "-evidence2")
+            + (f"-fps{_az.SAMPLE_FPS:g}" if _az.SAMPLE_FPS != 2.0 else "")
+            + ("-stairsdemote" if CLIMB_STAIR_VETO else "") + "-evidence2")
 
 
 CONFIG_VERSION = config_version()
@@ -354,6 +360,7 @@ class BehaviorWorker:
                             )
                         )[:1000],
                         "track_ids": tracks,
+                        "demoted": _demoted(action, x),
                     }
                 )
             self.store.run(
@@ -380,13 +387,14 @@ class BehaviorWorker:
             "id": eid, "video_id": v["id"], "start_s": e["start_s"], "end_s": e["end_s"], "action": e["action"],
             "description": e["description"],
             "evidence": _json(e["evidence"] if isinstance(e["evidence"], list) else []),
-            "uncertainty": e["uncertainty"], "track_ids": _json(e["track_ids"]), "review_status": "unreviewed",
+            "uncertainty": (f"{e['uncertainty']} {STAIRS_NOTE}" if e.get("demoted") else e["uncertainty"]), "track_ids": _json(e["track_ids"]), "review_status": "unreviewed",
             "pinned": 0, "correction": "", "clip_path": str(clip),
             "model": getattr(self.analyzer, "model_name", "unknown"), "config_version": config_version(),
         }, or_ignore=True)
         self.store.insert("outbox", {
             "id": uuid.uuid4().hex, "event_id": eid, "created_at": utcnow(),
-            "status": "pending_integration", "action": e["action"],
+            "status": "suppressed" if e.get("demoted") else "pending_integration", "action": e["action"],
+            **({"last_error": "stairs mentioned"} if e.get("demoted") else {}),
         }, or_ignore=True)
 
 
@@ -401,6 +409,18 @@ def _starts(duration):
             break
         x += STRIDE_S
     return out
+
+
+_STAIRS = re.compile(r"\b(?:stairs?|staircases?|stairwells?|escalators?)\b")
+
+
+def is_stair_climb(event: dict) -> bool:
+    """True when the model's own description or evidence puts the person on stairs."""
+    return bool(_STAIRS.search(" ".join([event["description"], *event["evidence"]]).lower()))
+
+
+def _demoted(action: str, x: dict) -> bool:
+    return CLIMB_STAIR_VETO and action == "climbing" and is_stair_climb(x)
 
 
 def _has_non_routine_evidence(event: dict) -> bool:
@@ -450,6 +470,7 @@ def _merge(events, gap=None):
         if prev:
             prev["end_s"] = max(prev["end_s"], e["end_s"])
             prev["track_ids"] = sorted(set(prev["track_ids"] + e["track_ids"]))
+            prev["demoted"] = bool(prev.get("demoted") and e.get("demoted"))  # one non-stair window keeps the alert
             prev["evidence"] = (prev["evidence"] + e["evidence"])[:20]
         else:
             out.append(e)

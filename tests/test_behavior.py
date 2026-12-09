@@ -563,15 +563,47 @@ class BehaviorTests(unittest.TestCase):
         with patch.object(behavior.worker, "MERGE_GAP_S", 0.0):
             self.assertNotIn("gap", config_version())
         with patch.object(behavior.worker, "MERGE_GAP_S", 1.0):
-            self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap1-fps1-evidence2")
+            self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap1-fps1-stairsdemote-evidence2")
 
     def test_focus_view_is_selectable_without_the_experimental_policy(self):
         self.assertEqual(behavior.EVENT_POLICY, "baseline")
-        self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap4-fps1-evidence2")
+        self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap4-fps1-stairsdemote-evidence2")
         with patch.object(behavior.worker, "FOCUS_VIEW", True):
-            self.assertEqual(config_version(), "temporal-v3-bounded-r2-focus-gap4-fps1-evidence2")
+            self.assertEqual(config_version(), "temporal-v3-bounded-r2-focus-gap4-fps1-stairsdemote-evidence2")
             reported = self.client.get("/api/system").get_json()
-        self.assertEqual(reported["config_version"], "temporal-v3-bounded-r2-focus-gap4-fps1-evidence2")
+        self.assertEqual(reported["config_version"], "temporal-v3-bounded-r2-focus-gap4-fps1-stairsdemote-evidence2")
+
+    def test_stair_climb_is_demoted_not_dropped(self):
+        import behavior.worker as w
+        from types import SimpleNamespace
+        from pathlib import Path
+        stairs = {"action": "climbing", "description": "A person climbs the staircase.", "evidence": ["on the stairs."]}
+        fence = {"action": "climbing", "description": "A person climbs over the fence.", "evidence": ["hands on the fence."]}
+        self.assertTrue(w.is_stair_climb(stairs))
+        self.assertFalse(w.is_stair_climb(fence))
+        self.assertTrue(_has_non_routine_evidence(stairs))  # still a candidate
+        self.assertIn("-stairsdemote-evidence2", w.config_version())
+
+        def save(event, flag=True):
+            rows = {}
+            store = SimpleNamespace(clips=Path("/nonexistent"), insert=lambda t, r, **k: rows.__setitem__(t, r))
+            ev = {"start_s": 1.0, "end_s": 3.0, "uncertainty": "Unclear.", "track_ids": [], "evidence": event["evidence"],
+                  "description": event["description"], "action": "climbing",
+                  "demoted": w._demoted("climbing", event)}
+            with patch.object(w, "CLIMB_STAIR_VETO", flag), patch.object(w.subprocess, "run"):
+                w.BehaviorWorker._save_event(SimpleNamespace(store=store, analyzer=None), {"id": "v", "duration_s": 30, "path": "x"}, ev)
+            return rows
+        r = save(stairs)
+        self.assertIn(w.STAIRS_NOTE, r["events"]["uncertainty"])
+        self.assertEqual((r["outbox"]["status"], r["outbox"]["last_error"]), ("suppressed", "stairs mentioned"))
+        r = save(fence)
+        self.assertEqual(r["outbox"]["status"], "pending_integration")
+        self.assertNotIn(w.STAIRS_NOTE, r["events"]["uncertainty"])
+        with patch.object(w, "CLIMB_STAIR_VETO", False):
+            self.assertFalse(w._demoted("climbing", stairs))
+            self.assertNotIn("stairsdemote", w.config_version())
+        self.assertFalse(w._merge([{"action": "climbing", "start_s": 0, "end_s": 2, "track_ids": [], "evidence": [], "demoted": True},
+                                   {"action": "climbing", "start_s": 3, "end_s": 5, "track_ids": [], "evidence": [], "demoted": False}], gap=4)[0]["demoted"])
 
     def test_vehicle_presence_is_not_an_alert_without_forceful_evidence(self):
         event = {

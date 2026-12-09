@@ -133,3 +133,20 @@ Frozen configuration: `qwen3-vl:8b-instruct`, baseline prompt, 8 frames per 8 s 
 - The positive score was seen once before freezing (noted above); this table is the first look at the negatives.
 - The obvious next target is the "climbing" false alert on routine footage: it is the only false-alert class on both negative splits.
 - Run artifacts (gitignored): `runs/shards/ho-neg-merged`, `runs/shards/ho-neg-sweep.json`, `runs/shards/sim-ho-pos-fps1`.
+
+## Stair demotion for "climbing" alerts (2026-12-09)
+
+Development splits only (held-out data is spent and was not used). Source: recorded 8-frame runs `runs/shards/neg-fps1-merged` (67 clips, 0.56 h) and `runs/shards/pos-fps1-merged` (31 of 33 positive clips ran), merge gap 4.
+
+- Diagnosis: all 9 development false alerts on routine footage are people walking up or down a staircase that the model called "climbing" (cameras G329, G419, G508). Every description or evidence line names stairs, a staircase or a stairwell; contact sheets for two were checked, and one (G419 s03, "staircase railing") shows a walker behind a balustrade. The one stair-worded climbing event on positives (`fence-train-suspicious4`) is already a false alert there.
+- Rule, fixed before scoring: promote only if development false-alert rate drops and exact-action matches on positives fall by at most 1.
+- Change: a climbing candidate whose description or evidence matches `stair|stairs|staircase|stairwell|escalator` (`is_stair_climb` in `behavior/worker.py`) is demoted, not dropped. It stays in the review timeline with "Stairs mentioned: likely routine stair use; check before acting." appended to its uncertainty text. Its outbox row is created as `suppressed` with reason "stairs mentioned", so it sends no notification and the outbox shows why. Merged windows stay demoted only if every merged window is stair-worded. Env `BEHAVIOR_CLIMB_STAIR_VETO` (default 1; 0 restores the old behavior); config version gains `-stairsdemote`. This keeps the earlier favor-recall decision: no candidate is lost.
+- Scoring is offline replay of recorded output (`merge_sweep.py --demote-stairs`, gap 4); the demotion is a post-model text rule, so it equals a flag-on run minus sampling noise. The replay drops demoted events before merging for the notify view; live merging keeps a mixed group alert-worthy, so live notify counts can differ slightly.
+
+| View | Positives exact TP / FP / FN | Negatives FP | FP/h |
+|---|---|---|---|
+| Candidates (timeline), unchanged | 17 / 15 / 24 | 9 | 16.1 (clips 9/67, Wilson 7-24%) |
+| Would notify, flag on | 17 / 14 / 24 | 0 | 0 (0/67, Wilson 0-5.4%) |
+
+- Decision: promoted as a demotion; candidate-level recall and false-positive counts are unchanged and the notify-level rate on dev negatives drops from 16.1 to 0 per hour. Caveats: the pattern was written after reading the 9 false alerts, so the zero is in-sample; it depends on the model saying "stairs" in its own text; a real climb whose text mentions stairs would be demoted (visible in the timeline, no notification). The held-out splits are spent, so this has no untouched held-out estimate, and the 10 held-out false alerts were not inspected.
+- Not tried: a stricter climbing definition in the prompt, a second-pass verification, or a track-geometry check.
