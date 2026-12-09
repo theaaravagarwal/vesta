@@ -54,7 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     sources = [("frames", g) for g in args.frames] + [("video", v) for v in args.videos]
     segments = []
     for source in sources:
-        stem = re.sub(r"[^a-z0-9]+", "-", Path(source[1]).name.split("_frame")[0].split(".")[0].lower()).strip("-")
+        name = Path(source[1]).name
+        if "*" in name:  # a frame glob is named by its directory
+            name = Path(source[1]).parent.name
+        stem = re.sub(r"[^a-z0-9]+", "-", name.split("_frame")[0].split(".")[0].lower()).strip("-")
         try:
             seg = prepare(list(source), f"{args.prefix}-{stem}", args.out, args.frames_fps)
         except (subprocess.CalledProcessError, KeyError, ValueError) as exc:
