@@ -40,13 +40,13 @@ def face_state_for(results):
     return next((s for s in _FACE_ORDER if s in seen), 'person'), None
 
 
-def face_matcher(store, model_dir='runtime/models'):
+def face_matcher(store, model_dir=None):
     """A Faces.match callable, or None when matching is off. Never downloads weights."""
-    from .faces import MODELS, Faces
+    from .faces import Faces, verified_models
     faces = Faces(store, model_dir)
     if faces.threshold() is None or not store.staff_face_embeddings():
         return None
-    if not all((Path(model_dir) / name).is_file() for name in MODELS):
+    if not verified_models(faces.model_dir):
         return None
     return faces.match
 

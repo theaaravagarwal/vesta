@@ -10,6 +10,7 @@ an event.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import threading
 import urllib.request
@@ -18,6 +19,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image
 from flask import Blueprint, jsonify, render_template, request
 
 from .common import json_error
@@ -34,6 +36,7 @@ MODELS = {  # filename -> (pinned URL, sha256)
 STAFF, PERSON, TOO_SMALL, NOT_VISIBLE = "staff match (advisory)", "person", "face too small", "face not visible"
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_NAME = 80
+MAX_PIXELS = 25_000_000
 
 
 def _knob(name: str, default: float) -> float:
@@ -43,13 +46,27 @@ def _knob(name: str, default: float) -> float:
         return default
 
 
-def ensure_models(directory: str | Path = "runtime/models") -> tuple[Path, Path]:
+def default_model_dir() -> Path:
+    """BEHAVIOR_FACE_MODEL_DIR, else runtime/models under the app root (not the CWD)."""
+    return Path(os.environ.get("BEHAVIOR_FACE_MODEL_DIR") or Path(__file__).resolve().parent.parent / "runtime" / "models")
+
+
+def _verified(path: Path, digest: str) -> bool:
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def verified_models(directory: str | Path) -> bool:
+    """True when both weight files exist and match their pinned SHA-256. Never downloads."""
+    return all(_verified(Path(directory) / name, digest) for name, (_, digest) in MODELS.items())
+
+
+def ensure_models(directory: str | Path | None = None) -> tuple[Path, Path]:
     """Return (detector, recognizer) paths, downloading and SHA-256 checking when absent."""
-    directory = Path(directory)
+    directory = Path(directory or default_model_dir())
     paths = []
     for name, (url, digest) in MODELS.items():
         path = directory / name
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        if not _verified(path, digest):
             directory.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".part")
             with urllib.request.urlopen(url, timeout=120) as r:  # nosec: pinned https URL
@@ -63,8 +80,8 @@ def ensure_models(directory: str | Path = "runtime/models") -> tuple[Path, Path]
 
 
 class Faces:
-    def __init__(self, store, model_dir: str | Path = "runtime/models"):
-        self.store, self.model_dir, self._lock, self._models = store, model_dir, threading.Lock(), None
+    def __init__(self, store, model_dir: str | Path | None = None):
+        self.store, self.model_dir, self._lock, self._models = store, model_dir or default_model_dir(), threading.Lock(), None
 
     def _load(self):
         if self._models is None:
@@ -92,6 +109,14 @@ class Faces:
             raise ValueError("staff opt-in must be recorded")
         if not name or len(name) > MAX_NAME:
             raise ValueError(f"name is required (1-{MAX_NAME} characters)")
+        try:  # header only: a small PNG can claim gigapixels
+            with Image.open(io.BytesIO(image_bytes)) as im:
+                if im.width * im.height > MAX_PIXELS:
+                    raise ValueError("photo dimensions too large (25 megapixels maximum)")
+        except Image.DecompressionBombError:
+            raise ValueError("photo dimensions too large (25 megapixels maximum)")
+        except OSError:
+            raise ValueError("photo could not be decoded")
         img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise ValueError("photo could not be decoded")
@@ -120,9 +145,10 @@ class Faces:
     def threshold(self) -> float | None:
         raw = os.environ.get("BEHAVIOR_FACE_MATCH_THRESHOLD", "").strip()
         try:
-            return float(raw) if raw else None
+            value = float(raw)
         except ValueError:
             return None
+        return value if 0 < value <= 1 else None  # NaN fails this too
 
     def match(self, frame_bgr, person_box) -> dict:
         """Classify one person box. Only a recorded threshold can yield a staff match.
@@ -139,9 +165,16 @@ class Faces:
         if head.size == 0 or head.shape[1] < min_px:
             return {"state": TOO_SMALL}
         with self._lock:
-            rows = self._faces(head)
+            lo, hi = _knob("BEHAVIOR_FACE_CENTER_FRAC", 0.5), _knob("BEHAVIOR_FACE_MAX_WIDTH_FRAC", 0.7)
+            bw, mid = x2 - x1, (x2 - x1) / 2
+            # Only faces that sit on this person: centred in the box and plausibly sized.
+            rows = [r for r in self._faces(head)
+                    if abs(r[0] + r[2] / 2 - mid) <= lo * bw / 2
+                    and _knob("BEHAVIOR_FACE_MIN_WIDTH_FRAC", 0.15) * bw <= r[2] <= hi * bw]
             if not rows:
                 return {"state": NOT_VISIBLE}
+            if len(rows) > 1:  # ambiguous: never guess whose face it is
+                return {"state": PERSON}
             if rows[0][2] < min_px:
                 return {"state": TOO_SMALL}
             threshold, gallery = self.threshold(), self.store.staff_face_embeddings()
@@ -152,7 +185,7 @@ class Faces:
         return {"state": STAFF, "name": best_name} if best_score >= threshold else {"state": PERSON}
 
 
-def register_staff_faces(app, store, model_dir: str | Path = "runtime/models") -> Faces:
+def register_staff_faces(app, store, model_dir: str | Path | None = None) -> Faces:
     faces = Faces(store, model_dir)
     bp = Blueprint("staff_faces", __name__)
 

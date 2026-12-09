@@ -95,6 +95,16 @@ class MatcherGateTest(unittest.TestCase):
             full = types.SimpleNamespace(staff_face_embeddings=lambda: [("1", "Ada", b"")])
             self.assertIsNone(face_matcher(full, tempfile.mkdtemp()))  # no weights, nothing downloaded
 
+    def test_corrupt_weights_disable_matching_without_network(self):
+        d = Path(tempfile.mkdtemp())
+        from behavior.faces import MODELS
+        for name in MODELS:
+            (d / name).write_bytes(b"corrupt")
+        full = types.SimpleNamespace(staff_face_embeddings=lambda: [("1", "Ada", b"")])
+        with patch.dict(os.environ, {"BEHAVIOR_FACE_MATCH_THRESHOLD": "0.4"}), \
+                patch("urllib.request.urlopen", side_effect=AssertionError("network")):
+            self.assertIsNone(face_matcher(full, d))
+
 
 if __name__ == "__main__":
     unittest.main()

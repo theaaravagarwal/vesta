@@ -18,12 +18,14 @@ MODELS = ROOT / "runtime" / "models"
 READY = SAMPLE.joinpath("p0_a.jpg").exists() and all((MODELS / n).exists() for n in faces_mod.MODELS)
 
 
-def frame_with_head(path: Path, width: int = 250):
-    """A frame whose top 25% of the person box is the face photo."""
+def frame_with_head(path: Path, width: int = 250, at: float = 0.5, size: float = 0.7):
+    """A frame whose top 25% of the person box holds the face photo, centred at `at` of the width."""
     face = cv2.imread(str(path))
-    face = cv2.resize(face, (width, width))
-    frame = np.full((width * 4, width, 3), 128, np.uint8)
-    frame[:width] = face
+    fw = int(width * size)
+    face = cv2.resize(face, (fw, fw))
+    frame = np.full((width * 4, width * 2, 3), 128, np.uint8)
+    x = int(width * at) - fw // 2
+    frame[:fw, x:x + fw] = face
     return frame, (0, 0, width, width * 4)
 
 
@@ -78,6 +80,41 @@ class FacesTest(unittest.TestCase):
         frame, box = frame_with_head(SAMPLE / "p0_b.jpg")
         frame[:250] = 128  # head region with no face
         self.assertEqual(self.faces.match(frame, box)["state"], NOT_VISIBLE)
+
+    def test_face_must_belong_to_the_person(self):
+        self.enroll()
+        self.assertEqual(self.faces.match(*frame_with_head(SAMPLE / "p0_b.jpg", at=0.95, size=0.5))["state"], NOT_VISIBLE)  # off-centre
+        frame, box = frame_with_head(SAMPLE / "p0_b.jpg")
+        with mock.patch.object(self.faces, "_faces", return_value=[np.array([40, 0, 200, 200])]):  # wider than the person
+            self.assertEqual(self.faces.match(frame, box)["state"], NOT_VISIBLE)
+
+    def test_two_faces_is_ambiguous_person(self):
+        self.enroll()
+        frame, box = frame_with_head(SAMPLE / "p0_b.jpg")
+        rows = [np.array([90, 0, 70, 70]), np.array([100, 0, 60, 60])]
+        with mock.patch.object(self.faces, "_faces", return_value=rows):
+            self.assertEqual(self.faces.match(frame, box), {"state": PERSON})
+
+    def test_centered_face_accepted(self):
+        self.enroll()
+        self.assertEqual(self.faces.match(*frame_with_head(SAMPLE / "p0_b.jpg"))["name"], "Ada")
+
+    def test_bad_threshold_counts_as_unset(self):
+        for bad in ("0", "-1", "1.5", "abc", "nan"):
+            with mock.patch.dict(os.environ, {"BEHAVIOR_FACE_MATCH_THRESHOLD": bad}):
+                self.assertIsNone(self.faces.threshold(), bad)
+        with mock.patch.dict(os.environ, {"BEHAVIOR_FACE_MATCH_THRESHOLD": "0.5"}):
+            self.assertEqual(self.faces.threshold(), 0.5)
+
+    def test_decompression_bomb_rejected_before_decode(self):
+        import struct, zlib
+        def chunk(t, d):
+            return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 40000, 40000, 8, 2, 0, 0, 0)) + chunk(b"IEND", b"")
+        with mock.patch.object(faces_mod.cv2, "imdecode") as dec:
+            with self.assertRaisesRegex(ValueError, "too large"):
+                self.faces.enroll(png, "Ada", True)
+            dec.assert_not_called()
 
     def test_list_has_no_embeddings(self):
         self.enroll()
