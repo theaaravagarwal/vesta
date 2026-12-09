@@ -547,18 +547,29 @@ class BehaviorTests(unittest.TestCase):
             ["access_interaction", "climbing", "access_interaction"],
         )
 
+    def test_default_prompt_has_no_uncertain_empty_array_contradiction(self):
+        sent = []
+        def capture(req, timeout=None):
+            sent.append(req.data.decode())
+            raise RuntimeError("stop")
+        with patch("urllib.request.urlopen", side_effect=capture):
+            with self.assertRaises(RuntimeError):
+                behavior.analyzer.TemporalAnalyzer().infer([], 0, 8, {})
+        self.assertNotIn("empty array when uncertain", sent[0])
+        self.assertIn("empty array when no qualifying action is visible", sent[0])
+
     def test_merge_gap_is_recorded_in_the_config_version(self):
         self.assertNotIn("gap", config_version())
         with patch.object(behavior.worker, "MERGE_GAP_S", 1.0):
-            self.assertEqual(config_version(), "temporal-v3-bounded-gap1-evidence2")
+            self.assertEqual(config_version(), "temporal-v3-bounded-r2-gap1-evidence2")
 
     def test_focus_view_is_selectable_without_the_experimental_policy(self):
         self.assertEqual(behavior.EVENT_POLICY, "baseline")
-        self.assertEqual(config_version(), "temporal-v3-bounded-evidence2")
+        self.assertEqual(config_version(), "temporal-v3-bounded-r2-evidence2")
         with patch.object(behavior.worker, "FOCUS_VIEW", True):
-            self.assertEqual(config_version(), "temporal-v3-bounded-focus-evidence2")
+            self.assertEqual(config_version(), "temporal-v3-bounded-r2-focus-evidence2")
             reported = self.client.get("/api/system").get_json()
-        self.assertEqual(reported["config_version"], "temporal-v3-bounded-focus-evidence2")
+        self.assertEqual(reported["config_version"], "temporal-v3-bounded-r2-focus-evidence2")
 
     def test_vehicle_presence_is_not_an_alert_without_forceful_evidence(self):
         event = {

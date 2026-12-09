@@ -36,7 +36,7 @@ if not 0 <= MERGE_GAP_S <= WINDOW_S:
 
 def config_version() -> str:
     """Provenance tag written onto every event produced by this process."""
-    policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded"
+    policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded-r2"
     gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
     return policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "") + "-evidence2"
 

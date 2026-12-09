@@ -323,7 +323,7 @@ class TemporalAnalyzer:
                     "Do not label criminality. Keep an observable candidate event when its interpretation is uncertain and explain that uncertainty. Mention after-hours only when capture context supplies an approved schedule. "
                     "For no qualifying observation, return exactly {\"events\":[]}; never create a placeholder event. "
                 "Do not infer identity, intent, guilt, danger, or clothing-based traits. Geometry is advisory, not proof. "
-                "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when uncertain. "
+                "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
                 f"Window is {start:.2f}-{end:.2f}s; scene context: {_json(scene)}; "
                 f"optional person-track observations (not evidence of involvement): {_json((tracks or [])[:80])}; capture context: {_json(capture_context or {})}"
             )
