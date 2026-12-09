@@ -15,6 +15,7 @@ readable as what was true then.
 | 2026-09-15 | [Focus-view comparison](#result--focus-views-not-promoted-2026-09-15) | `temporal-v3-bounded` with and without focus | Not promoted | [focus-comparison.json](benchmarks/focus-comparison.json) |
 | 2026-09-15 | [Event merge gap](#event-merge-gap--2026-09-15) | `temporal-v3-bounded` with and without a 1s merge gap | Recommended, not yet defaulted | [merge-gap.json](benchmarks/merge-gap.json) |
 | 2026-09-16 | [Evidence-gate baseline](#evidence-gate-baseline--2026-09-16) | `temporal-v3-bounded-evidence2`, 3B | All eight labeled events missed | [evidence2-baseline.json](benchmarks/evidence2-baseline.json) |
+| 2026-12-08 | [Night detection](night-detection.md) | `yolo26s.pt` person class on LLVIP and ExDark | Baseline; night recall is low | [night-detector-2026-12-08.json](benchmarks/night-detector-2026-12-08.json) |
 
 No run in this table establishes accuracy on the target camera. All of them use
 small, selected public clips.

@@ -1,0 +1,91 @@
+{
+ "model": "yolo26s.pt",
+ "classes": "person",
+ "iou_match": 0.5,
+ "results": [
+  {
+   "dataset": "llvip_visible",
+   "imgsz": 640,
+   "images": 3463,
+   "instances": 8302,
+   "precision": 0.8856893941031022,
+   "recall": 0.7092931789883969,
+   "map50": 0.7957235640174557,
+   "map50_95": 0.44612583787700943,
+   "recall_conf25": 0.7339195374608528,
+   "precision_conf25": 0.8799826689774697,
+   "tp": 6093,
+   "dets": 6924
+  },
+  {
+   "dataset": "llvip_visible",
+   "imgsz": 1280,
+   "images": 3463,
+   "instances": 8302,
+   "precision": 0.8298624506343487,
+   "recall": 0.6304097727612972,
+   "map50": 0.7259035784187342,
+   "map50_95": 0.3947165757154561,
+   "recall_conf25": 0.596964586846543,
+   "precision_conf25": 0.8945848375451263,
+   "tp": 4956,
+   "dets": 5540
+  },
+  {
+   "dataset": "llvip_infrared",
+   "imgsz": 640,
+   "images": 3463,
+   "instances": 8302,
+   "precision": 0.8543367030392243,
+   "recall": 0.6725632777696646,
+   "map50": 0.8019230816900167,
+   "map50_95": 0.5373139981845023,
+   "recall_conf25": 0.6739339918092025,
+   "precision_conf25": 0.8784738577484692,
+   "tp": 5595,
+   "dets": 6369
+  },
+  {
+   "dataset": "llvip_infrared",
+   "imgsz": 1280,
+   "images": 3463,
+   "instances": 8302,
+   "precision": 0.8304902283036463,
+   "recall": 0.6611659841002168,
+   "map50": 0.7682612574007507,
+   "map50_95": 0.501639428179847,
+   "recall_conf25": 0.6233437725849192,
+   "precision_conf25": 0.8985935058169822,
+   "tp": 5175,
+   "dets": 5759
+  },
+  {
+   "dataset": "exdark_people_test",
+   "imgsz": 640,
+   "images": 734,
+   "instances": 627,
+   "precision": 0.5155944282805621,
+   "recall": 0.49760765550239233,
+   "map50": 0.4339606854253153,
+   "map50_95": 0.12691775681099643,
+   "recall_conf25": 0.5007974481658692,
+   "precision_conf25": 0.48382126348228044,
+   "tp": 314,
+   "dets": 649
+  },
+  {
+   "dataset": "exdark_people_test",
+   "imgsz": 1280,
+   "images": 734,
+   "instances": 627,
+   "precision": 0.4438733311606099,
+   "recall": 0.3717070874571367,
+   "map50": 0.3200525579011433,
+   "map50_95": 0.0835037731407475,
+   "recall_conf25": 0.34609250398724084,
+   "precision_conf25": 0.40943396226415096,
+   "tp": 217,
+   "dets": 530
+  }
+ ]
+}
