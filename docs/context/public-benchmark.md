@@ -16,6 +16,8 @@ readable as what was true then.
 | 2026-09-15 | [Event merge gap](#event-merge-gap--2026-09-15) | `temporal-v3-bounded` with and without a 1s merge gap | Recommended, not yet defaulted | [merge-gap.json](benchmarks/merge-gap.json) |
 | 2026-09-16 | [Evidence-gate baseline](#evidence-gate-baseline--2026-09-16) | `temporal-v3-bounded-evidence2`, 3B | All eight labeled events missed | [evidence2-baseline.json](benchmarks/evidence2-baseline.json) |
 | 2026-12-08 | [Night detection](night-detection.md) | `yolo26s.pt` person class on LLVIP and ExDark | Baseline; night recall is low | [night-detector-2026-12-08.json](benchmarks/night-detector-2026-12-08.json) |
+| 2026-12-08 | [Gate and merge decisions](decisions.md) | `qwen3-vl:8b-instruct` on public positives, dev split (33 clips, 43 events) | Baseline for the 4 s merge default; recall under half | [dev-pos-2026-12-08.json](benchmarks/dev-pos-2026-12-08.json) |
+| 2026-12-08 | [Gate and merge decisions](decisions.md) | `qwen3-vl:8b-instruct` on MEVA hard negatives, dev split (67 clips, 0.56 h) | About 21 false alerts per hour at the default operating point | [dev-neg-2026-12-08.json](benchmarks/dev-neg-2026-12-08.json) |
 
 No run in this table establishes accuracy on the target camera. All of them use
 small, selected public clips.
