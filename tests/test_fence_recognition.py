@@ -50,6 +50,7 @@ class Tests(unittest.TestCase):
         self.frames = Analyzer().frames(self.video, self.directory / "frames", 0, 1)
 
     def test_specialized_request_has_schema_and_paired_full_and_crop_images(self):
+        patcher = patch("behavior.fence_recognition.SAMPLE_FPS", 2.0); patcher.start(); self.addCleanup(patcher.stop)
         captured = {}; body = json.dumps({"choices": [{"message": {"content": json.dumps({"candidates": []})}}]}).encode()
         def urlopen(request, timeout):
             captured["payload"] = json.loads(request.data); captured["timeout"] = timeout; return Response(body)
@@ -70,6 +71,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(full.size, (100, 100)); self.assertLess(crop.width, full.width); self.assertLess(crop.height, full.height)
 
     def test_downselection_keeps_even_first_and_last_sampling_times(self):
+        patcher = patch("behavior.fence_recognition.SAMPLE_FPS", 2.0); patcher.start(); self.addCleanup(patcher.stop)
         selected, timestamps = selected_frame_pairs(self.frames * 8, 0)
         self.assertEqual(len(selected), 4)
         self.assertEqual(timestamps, [0.0, 2.5, 5.0, 7.5])

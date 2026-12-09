@@ -78,3 +78,17 @@ Measured on the development splits of `evaluation/manifests/public-positives-v1.
 - `BEHAVIOR_MERGE_GAP_S` now defaults to 4. Matches rose from 15 to 17 and duplicate alerts on positive clips fell from 29 to 19, with no change on the hard negatives. This met the rule set before scoring: recall up, false alerts per hour not worse.
 - The keyword gate stays on. Turning it off roughly doubles recall but raises false alerts on routine footage about five times, which fails the same rule. The model often finds the right moment but names the wrong action. Better action wording or a second-pass check is the next thing to try, before loosening the gate.
 - The model still misses more than half of the labeled events, and it raises about 21 false alerts per hour on hard negatives at this operating point. These are development numbers on public footage, not a deployment claim. The held-out splits stay unscored until a configuration is frozen.
+
+## Frame rate frozen for held-out scoring (2026-12-08)
+
+Same development splits, model and prompt as above, merge gap 4 s. The 8-frame run sends 8 frames per 8 s window (`BEHAVIOR_SAMPLE_FPS=1`) instead of 16.
+
+| Frames per window | Exact-action matches (31 shared positive clips) | False alerts on positive clips | False alerts per hour, hard negatives (67 clips, 0.56 h) |
+|---|---|---|---|
+| 16 (old default) | 16 | 19 | 21.5 (12) |
+| 8 | 17 | 10 | 16.1 (9) |
+
+- `BEHAVIOR_SAMPLE_FPS` now defaults to 1. It met the rule set before scoring (false alerts per hour not worse) and was also better on positives and 1.75x faster on host .7. At gap 0 the 8-frame negatives gave 17.9 per hour (10).
+- All 8-frame false alerts on negatives were "climbing", in 9 of 67 clips.
+- This configuration is now frozen for held-out scoring. One held-out result was seen before freezing: on 2026-12-08 a host status check printed the 8-frame held-out positive score (strict precision 0.50, recall 0.35). The choice above rests only on the development numbers in this table.
+- Run artifacts: `runs/shards/neg-fps1-analysis.txt`, `runs/shards/fps-analysis.txt` (gitignored).

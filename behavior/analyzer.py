@@ -17,7 +17,7 @@ from .common import FFMPEG_TIMEOUT_S, FFPROBE_TIMEOUT_S, _valid_scene, _json
 
 WINDOW_S, STRIDE_S = 8.0, 4.0
 # Frames per second sent to the VLM. Frames dominate prompt tokens (~1k each at 768 px), so 1 fps roughly halves prefill.
-SAMPLE_FPS = float(os.getenv("BEHAVIOR_SAMPLE_FPS") or 2.0)
+SAMPLE_FPS = float(os.getenv("BEHAVIOR_SAMPLE_FPS") or 1.0)
 if SAMPLE_FPS not in (0.5, 1.0, 2.0, 4.0):
     raise ValueError("BEHAVIOR_SAMPLE_FPS must be 0.5, 1, 2 or 4")
 EVENT_POLICY = os.getenv("BEHAVIOR_EVENT_POLICY", "baseline")
