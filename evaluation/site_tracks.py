@@ -130,38 +130,9 @@ def gps_error(tracks: list[dict], loggers: dict[str, np.ndarray], max_m: float =
                     "interpolated; logger accuracy is not published. Only x,y used (GPX ele may be orthometric)."}
 
 
-def track_clip(path: Path, duration: float, hz: float = 5.0) -> list[dict]:
-    """YOLO + ByteTrack at ~hz. Same model/device settings as saved_annotations.track_saved_video, which
-    cannot be reused here: MEVA .avi files report t=0 on the last frame and it aborts the whole clip."""
-    import os
-    import cv2
-    from ultralytics import YOLO
-    model = YOLO(os.getenv("BEHAVIOR_YOLO_MODEL", str(Path(__file__).resolve().parent.parent / "person-detect/yolo26s.pt")))
-    cap, frames, nxt, prev = cv2.VideoCapture(str(path)), [], 0.0, -1.0
-    while True:
-        ok, image = cap.read()
-        t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
-        if not ok or t <= prev:
-            break
-        prev = t
-        if t + 0.001 < nxt:
-            continue
-        nxt = t + 1 / hz
-        r = model.track(image, persist=True, classes=[0], tracker="bytetrack.yaml", verbose=False,
-                        device=os.getenv("BEHAVIOR_YOLO_DEVICE", "0"))[0]
-        tracks = []
-        if r.boxes is not None and r.boxes.id is not None:
-            for i, b in zip(r.boxes.id.tolist(), r.boxes.xyxyn.tolist()):
-                tracks.append({"id": str(int(i)), "box": [min(1.0, max(0.0, float(v))) for v in b]})
-        frames.append({"t": t, "tracks": tracks})
-        if len(frames) % 100 == 0:
-            print(f"{path.name[-9:-4]} {t:.0f}/{duration:.0f}s", flush=True)
-    cap.release()
-    return frames
-
-
 def build_tracks(root: Path, slot: str, stride: int) -> tuple[dict, dict]:
     from behavior.boundary import ground_point
+    from behavior.saved_annotations import track_saved_video
     from behavior.site_map import height_grid, image_to_ground, load_krtd
     sdir = root / "slots" / slot
     meta = json.loads((sdir / "slot.json").read_text())
@@ -179,7 +150,7 @@ def build_tracks(root: Path, slot: str, stride: int) -> tuple[dict, dict]:
         info[c["camera"]] = {"clip": c["clip"], "time_offset_s": off, "fps": fps}
         cam = load_krtd(root / "krtd" / c["krtd"], c["camera"], (w, h))
         t0 = time.time()
-        frames = track_clip(path, dur)
+        frames = track_saved_video(path, dur, lambda: False, lambda pct: None)
         by_id: dict[str, list] = {}
         for fr in frames:
             for ob in fr["tracks"]:

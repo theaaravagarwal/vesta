@@ -39,6 +39,12 @@ def track_saved_video(path, duration, cancelled, progress):
             if not ok:
                 break
             t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+            if previous >= 0 and t <= previous:
+                # MEVA .avi reports 0 on its last frame(s): drop a stuck tail, but a later good stamp is a real fault
+                while cap.grab():
+                    if cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 > previous:
+                        raise ValueError('Source timestamps are unavailable or not increasing')
+                break
             if not math.isfinite(t) or t < 0 or t <= previous:
                 raise ValueError('Source timestamps are unavailable or not increasing')
             previous = t

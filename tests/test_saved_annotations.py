@@ -10,6 +10,42 @@ from behavior import create_app
 from behavior.saved_annotations import annotation_path
 
 
+class _Cap:
+    """Fake capture: 3 frames, then the final frame reports t=0 (MEVA .avi) or, mid-stream, a backwards step."""
+    def __init__(self, stamps): self.stamps, self.i = stamps, 0
+    def read(self):
+        self.i += 1; return self.i <= len(self.stamps), object()
+    def grab(self): return self.read()[0]
+    def get(self, prop): return self.stamps[self.i - 1] * 1000
+    def release(self): pass
+
+
+class _Model:
+    def __init__(self, *_): pass
+    def track(self, *a, **k):
+        class R: boxes = None
+        return [R()]
+
+
+class TrackSavedVideoTests(unittest.TestCase):
+    def run_track(self, stamps):
+        import sys
+        import types
+        import cv2
+        from behavior.saved_annotations import track_saved_video
+        pt = Path(tempfile.mkdtemp()) / 'm.pt'; pt.write_bytes(b'x')
+        with patch.dict(sys.modules, {'ultralytics': types.SimpleNamespace(YOLO=_Model)}), \
+             patch.dict('os.environ', {'BEHAVIOR_YOLO_MODEL': str(pt)}), \
+             patch.object(cv2, 'VideoCapture', lambda p: _Cap(stamps)):
+            return track_saved_video('x.avi', 10, lambda: False, lambda p: None)
+
+    def test_zero_timestamp_on_last_frame_keeps_the_clip(self):
+        self.assertEqual([f['t'] for f in self.run_track([0.0, 0.2, 0.4, 0.0, 0.0])], [0.0, 0.2, 0.4])
+
+    def test_non_monotonic_timestamp_mid_stream_still_fails(self):
+        with self.assertRaises(ValueError): self.run_track([0.0, 0.4, 0.2, 0.6])
+
+
 class SavedAnnotationTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
