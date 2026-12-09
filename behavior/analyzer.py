@@ -21,8 +21,16 @@ SAMPLE_FPS = float(os.getenv("BEHAVIOR_SAMPLE_FPS") or 1.0)
 if SAMPLE_FPS not in (0.5, 1.0, 2.0, 4.0):
     raise ValueError("BEHAVIOR_SAMPLE_FPS must be 0.5, 1, 2 or 4")
 EVENT_POLICY = os.getenv("BEHAVIOR_EVENT_POLICY", "baseline")
-if EVENT_POLICY not in {"baseline", "observable-v3"}:
-    raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline or observable-v3")
+if EVENT_POLICY not in {"baseline", "observable-v3", "baseline-r3"}:
+    raise ValueError("BEHAVIOR_EVENT_POLICY must be baseline, baseline-r3 or observable-v3")
+R3_ACTION_DEFINITIONS = (
+    "Action definitions: climbing = body lifted onto or over a wall, fence, gate, railing or obstacle, or through a window; walking up or down stairs, ramps or escalators is NOT climbing and is not an event. "
+    "boundary_entry = passing through a window or over/through a barrier that is not a normal passage; walking through a door, gate or doorway used normally is not an event. "
+    "access_interaction = repeated or forceful pulling, pushing, kicking or prying at a closed door, window, gate or lock; opening or closing a door once is not an event. "
+    "object_tampering = visibly striking, prying, cutting, breaking or damaging an object or fixture, including breaking glass; touching, picking up, carrying or putting down is not an event. "
+    "other_observable_event = another concrete non-routine physical action (fall, fight, throwing an object at a window), described specifically. "
+    "Choose the single action that best matches what the body is doing; if a person goes over a barrier use climbing, if they break something to get in use object_tampering. "
+)
 # Sent only when set. Thinking VLMs (e.g. qwen3-vl) need "none" so the reasoning
 # trace does not consume the token budget of a strict-JSON answer.
 # "first" sends the first 80 track observations; "even" spaces 80 across the window.
@@ -335,7 +343,8 @@ class TemporalAnalyzer:
                     "Do not label criminality. Keep an observable candidate event when its interpretation is uncertain and explain that uncertainty. Mention after-hours only when capture context supplies an approved schedule. "
                     "For no qualifying observation, return exactly {\"events\":[]}; never create a placeholder event. "
                 "Do not infer identity, intent, guilt, danger, or clothing-based traits. Geometry is advisory, not proof. "
-                "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
+                + (R3_ACTION_DEFINITIONS if EVENT_POLICY == "baseline-r3" else "")
+                + "Return JSON {events:[{start_s,end_s,action,description,evidence,uncertainty}]}; use an empty array when no qualifying action is visible. "
                 f"Window is {start:.2f}-{end:.2f}s; scene context: {_json(scene)}; "
                 f"optional person-track observations (not evidence of involvement): {_json(self._prompt_tracks(tracks))}; capture context: {_json(capture_context or {})}"
             )
@@ -579,3 +588,55 @@ class TemporalAnalyzer:
                 or any(not isinstance(d, str) or len(d) > 160 for d in details)):
             raise RuntimeError("model output did not match the description schema")
         return parsed
+
+    VERIFY_ACTIONS = ("climbing", "boundary_entry", "access_interaction", "object_tampering", "other_observable_event")
+    VERIFY_PROMPT = (
+        "Definitions. climbing = body lifted onto or over a wall, fence, gate, railing or obstacle, or through a "
+        "window; NOT stairs, ramps or escalators. boundary_entry = through a window or over/through a barrier that "
+        "is not a normal passage; NOT a normally used door. access_interaction = repeated or forceful pulling, "
+        "pushing, kicking or prying at a closed door, window, gate or lock; NOT opening a door once. "
+        "object_tampering = visibly striking, prying, cutting, breaking or damaging an object or fixture; NOT "
+        "touching or carrying. other_observable_event = another concrete non-routine physical action such as a "
+        "fall or fight. Answer with the one action the frames actually show, or none if no listed action is "
+        "visible. Do not infer identity or intent. Return JSON {action, reason}."
+    )
+
+    def verify_action(self, frames: list[Path], start: float, end: float, proposed_action: str, description: str) -> dict:
+        """Second-pass forced choice over the same window; never raises, falls back to the proposed action."""
+        import urllib.request
+
+        fallback = {"action": proposed_action, "reason": "verifier unavailable"}
+        try:
+            if len(frames) > 8:
+                frames = [frames[round(i * (len(frames) - 1) / 7)] for i in range(8)]
+            images = []
+            for i, f in enumerate(frames):
+                stamp = start + i * (end - start) / max(1, len(frames) - 1) if len(frames) > 1 else start
+                images.append({"type": "text", "text": f"Frame timestamp: {stamp:.3f}s"})
+                images.append({"type": "image_url", "image_url": {
+                    "url": "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()}})
+            schema = {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
+                      "properties": {"action": {"type": "string", "enum": [*self.VERIFY_ACTIONS, "none"]},
+                                     "reason": {"type": "string", "maxLength": 300}}}
+            text = f"A first pass proposed: {proposed_action}: {description}\n{self.VERIFY_PROMPT}"
+            body = _json({
+                "model": self.model_name,
+                "messages": [{"role": "user", "content": [{"type": "text", "text": text}, *images]}],
+                "temperature": 0, **_reasoning(), "max_tokens": 200,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "action_check", "strict": True, "schema": schema}},
+            }).encode()
+            req = urllib.request.Request(self.base_url + "/v1/chat/completions", data=body,
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=self._request_timeout_s()) as response:
+                data = json.loads(response.read())
+            choice = data["choices"][0]
+            if choice.get("finish_reason") == "length":
+                return fallback
+            content = choice["message"]["content"]
+            parsed = json.loads(content) if isinstance(content, str) else content
+            if (set(parsed) != {"action", "reason"} or parsed["action"] not in (*self.VERIFY_ACTIONS, "none")
+                    or not isinstance(parsed["reason"], str)):
+                return fallback
+            return {"action": parsed["action"], "reason": parsed["reason"][:300]}
+        except Exception:
+            return fallback

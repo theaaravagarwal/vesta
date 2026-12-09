@@ -701,6 +701,58 @@ class BehaviorTests(unittest.TestCase):
         self.store.run("INSERT INTO jobs (id,video_id,type,status,progress,stage,error,created_at,updated_at,cancelled) VALUES ('j','v','analysis','queued',0,'queued',NULL,'now','now',0)")
         return BehaviorWorker(self.store, analyzer)
 
+    def _verify_run(self, verdict, flag=True):
+        sampled = self.temp / "000001.jpg"
+        sampled.write_bytes(b"frame")
+        calls = []
+
+        class Analyzer(FakeAnalyzer):
+            def frames(self, *args):
+                return [sampled]
+
+            def infer(self, *args):
+                return [{"start_s": 1, "end_s": 3, "action": "climbing",
+                         "description": "A person falls over a fence", "evidence": ["Leg over fence"], "uncertainty": "Unclear."}]
+
+            def verify_action(self, *args):
+                calls.append(args)
+                return verdict
+
+        worker = self._analysis_job(Analyzer(), duration=8.0)
+        with patch("behavior.worker.VERIFY_ACTIONS", flag), patch.object(worker, "_save_event") as save:
+            worker.run_job("j")
+        self.assertEqual(self.store.one("SELECT status FROM jobs WHERE id='j'")[0], "done")
+        return calls, save, export_candidates(self.store.db_path, "v")["candidates"][0]
+
+    def test_verifier_none_rejects_candidate(self):
+        calls, save, c = self._verify_run({"action": "none", "reason": "stairs"})
+        self.assertEqual((c["decision"], c["reason"]), ("rejected", "verifier_none"))
+        save.assert_not_called()
+
+    def test_verifier_relabels_action(self):
+        _, save, c = self._verify_run({"action": "other_observable_event", "reason": "falls"})
+        self.assertEqual(c["decision"], "accepted")
+        self.assertEqual(c["action"], "other_observable_event")
+        self.assertIn("Action re-labelled by second pass from climbing.", c["uncertainty"])
+        self.assertEqual(save.call_args[0][1]["action"], "other_observable_event")
+
+    def test_verifier_not_called_when_flag_off(self):
+        calls, save, c = self._verify_run({"action": "none", "reason": ""}, flag=False)
+        self.assertEqual(calls, [])
+        self.assertEqual(c["decision"], "accepted")
+
+    def test_verify_action_failure_returns_proposed_action(self):
+        frame = self.temp / "f.jpg"
+        frame.write_bytes(b"x")
+        with patch("urllib.request.urlopen", side_effect=OSError("down")):
+            out = TemporalAnalyzer().verify_action([frame], 0, 4, "climbing", "d")
+        self.assertEqual(out, {"action": "climbing", "reason": "verifier unavailable"})
+
+    def test_config_version_verify_suffix(self):
+        with patch("behavior.worker.VERIFY_ACTIONS", True):
+            self.assertTrue(config_version().endswith("-verify-evidence2"))
+        self.assertNotIn("-verify", config_version())
+
     def test_old_analysis_window_schema_migrates_twice_and_preserves_row(self):
         root = self.temp / "old-store"
         root.mkdir()

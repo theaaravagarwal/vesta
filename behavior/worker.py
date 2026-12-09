@@ -32,6 +32,8 @@ REQUIRE_PERSON = os.environ.get("BEHAVIOR_VLM_REQUIRE_PERSON", "0") == "1"
 # Every dev false alert on routine footage was a staircase.
 STAIRS_NOTE = "Stairs mentioned: likely routine stair use; check before acting."
 CLIMB_STAIR_VETO = os.environ.get("BEHAVIOR_CLIMB_STAIR_VETO", "1") == "1"
+# Opt-in second pass: re-ask the VLM which of the listed actions the window shows (default off).
+VERIFY_ACTIONS = os.getenv("BEHAVIOR_VERIFY_ACTIONS", "0") == "1"
 # One continuous action is reported once per overlapping window, so the same
 # action resuming within a short gap is one candidate rather than several.  Zero
 # keeps the previous overlap-only behavior.
@@ -43,13 +45,14 @@ if not 0 <= MERGE_GAP_S <= WINDOW_S:
 
 def config_version() -> str:
     """Provenance tag written onto every event produced by this process."""
-    policy = "temporal-v3-actions" if EVENT_POLICY == "observable-v3" else "temporal-v3-bounded-r2"
+    policy = {"observable-v3": "temporal-v3-actions", "baseline-r3": "temporal-v3-bounded-r3"}.get(EVENT_POLICY, "temporal-v3-bounded-r2")
     gap = f"-gap{MERGE_GAP_S:g}" if MERGE_GAP_S else ""
     return (policy + ("-focus" if FOCUS_VIEW else "") + gap + ("-persongate" if REQUIRE_PERSON else "")
             + (f"-track{_az.TRACK_SAMPLING}" if _az.TRACK_SAMPLING != "first" else "")
             + (f"-w{_az.FRAME_WIDTH}" if _az.FRAME_WIDTH else "")
             + (f"-fps{_az.SAMPLE_FPS:g}" if _az.SAMPLE_FPS != 2.0 else "")
-            + ("-stairsdemote" if CLIMB_STAIR_VETO else "") + "-evidence2")
+            + ("-stairsdemote" if CLIMB_STAIR_VETO else "")
+            + ("-verify" if VERIFY_ACTIONS else "") + "-evidence2")
 
 
 CONFIG_VERSION = config_version()
@@ -331,7 +334,22 @@ class BehaviorWorker:
                     "other_observable_event",
                 }:
                     raise RuntimeError("model returned an invalid action tag")
-                reason = _candidate_rejection_reason(x) if span_ok else "invalid_span"
+                verify = getattr(self.analyzer, "verify_action", None) if VERIFY_ACTIONS and span_ok else None
+                if verify:
+                    with self.model_lock:
+                        verdict = verify(frames, a, b, action, x["description"])
+                    new = verdict.get("action") if isinstance(verdict, dict) else None
+                    if new == "none":
+                        reason = "verifier_none"
+                    elif new and new != action:
+                        x = {**x, "action": new,
+                             "uncertainty": f"{x['uncertainty']} Action re-labelled by second pass from {action}.".strip()}
+                        action = new
+                    reason = reason if new == "none" else None
+                else:
+                    reason = None
+                if reason is None:
+                    reason = _candidate_rejection_reason(x) if span_ok else "invalid_span"
                 self.store.run(
                     "INSERT INTO candidate_traces VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (uuid.uuid4().hex, j["id"], v["id"], n, a, b, action,
